@@ -1,0 +1,38 @@
+]{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-sm-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>{{ usuario.nome }}</h5>
+                <div>
+                    <a href="{% url 'usuario:update' usuario.id %}" class="btn btn-warning">Editar</a>
+                    <a href="{% url 'usuario:visualizar' %}" class="btn btn-secondary">Voltar</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Nome</dt>
+                    <dd class="col-sm-9">{{ usuario.nome }}</dd>
+
+                    <dt class="col-sm-3">Data de nascimento</dt>
+                    <dd class="col-sm-9">{{ usuario.data_nascimento|date:"d/m/Y" }}</dd>
+
+                    <dt class="col-sm-3">CPF</dt>
+                    <dd class="col-sm-9">{{ usuario.cpf }}</dd>
+
+                    <dt class="col-sm-3">Setores</dt>
+                    <dd class="col-sm-9">
+                        {% for setor in usuario.setores.all %}
+                            <span class="badge badge-primary">{{ setor.nome }}</span>
+                        {% empty %}
+                            Nenhum setor
+                        {% endfor %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
