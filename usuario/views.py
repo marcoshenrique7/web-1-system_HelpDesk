@@ -1,13 +1,12 @@
 
-from . models import Usuario
-from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
 from .forms import UsuarioForm
-from django.template import loader
-from django.shortcuts import render, redirect
+from .models import Usuario
+
 
 def index(request):
-    template = loader.get_template("index.html")
-    return HttpResponse(template.render({}, request))
+    return render(request, "index.html")
 
 
 def add(request):
@@ -24,8 +23,7 @@ def add(request):
 
 
 def update(request,id):
-
-    usuario = Usuario.objects.get(id=id)
+    usuario = get_object_or_404(Usuario, id=id)
 
     if request.method == "POST":
             form = UsuarioForm(instance=usuario, data=request.POST)
@@ -38,7 +36,7 @@ def update(request,id):
 
 
 def delete(request,id):
-    usuario = Usuario.objects.get(id=id)
+    usuario = get_object_or_404(Usuario, id=id)
     usuario.delete()
     return redirect("usuario:visualizar")
 
@@ -48,5 +46,5 @@ def visualizar(request):
 
 
 def detail(request, id):
-    usuario = Usuario.objects.get(id=id)
+    usuario = get_object_or_404(Usuario, id=id)
     return render(request, "usuario/detail.html", {"usuario": usuario})

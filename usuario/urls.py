@@ -3,11 +3,6 @@ from . import views
 
 app_name = 'usuario'
 
-from django.urls import path
-from . import views
-
-app_name = 'usuario'
-
 urlpatterns = [
     path('visualizar/', views.visualizar, name='visualizar'),
     path('add/', views.add, name='add'),
