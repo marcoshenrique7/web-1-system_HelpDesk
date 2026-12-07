@@ -1,0 +1,3 @@
+{% extends 'tickets/base.html' %}
+{% block title %}Editar interação{% endblock %}
+{% block content %}<div class="card"><div class="card-body p-4"><h1 class="h4 mb-4">Editar interação</h1><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Salvar</button></form></div></div>{% endblock %}

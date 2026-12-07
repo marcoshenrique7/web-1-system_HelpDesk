@@ -1,0 +1,3 @@
+{% extends 'tickets/base.html' %}
+{% block title %}Excluir prioridade{% endblock %}
+{% block content %}<div class="row justify-content-center"><div class="col-md-6"><div class="card border-danger"><div class="card-body p-4"><h1 class="h4 text-danger">Excluir prioridade</h1><p>Deseja excluir <strong>{{ object.name }}</strong>?</p>{% if object.tickets.exists %}<div class="alert alert-warning">Esta prioridade está vinculada a chamados e não pode ser excluída.</div>{% endif %}<form method="post">{% csrf_token %}<button class="btn btn-danger" type="submit" {% if object.tickets.exists %}disabled{% endif %}>Confirmar exclusão</button> <a class="btn btn-outline-secondary" href="{% url 'tickets:priorities' %}">Cancelar</a></form></div></div></div></div>{% endblock %}
