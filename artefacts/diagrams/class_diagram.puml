@@ -1,0 +1,157 @@
+@startuml class_diagram
+title Modelo de classes - HelpDesk
+
+left to right direction
+skinparam dpi 160
+skinparam shadowing false
+skinparam nodesep 30
+skinparam ranksep 38
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam classFontSize 13
+skinparam classAttributeFontSize 11
+skinparam packageFontSize 14
+skinparam packageStyle rectangle
+skinparam packageBorderColor #CBD5E1
+skinparam classBorderColor #475569
+skinparam classBackgroundColor #F8FAFC
+hide empty members
+
+package "Acesso e organização" {
+    class User <<django.contrib.auth>> {
+        +id: BigAutoField (PK)
+        +username: CharField(150)
+        +password: CharField(128)
+        +first_name: CharField(150)
+        +last_name: CharField(150)
+        +email: EmailField
+        +is_staff: BooleanField
+        +is_superuser: BooleanField
+        +is_active: BooleanField
+    }
+
+    class UserProfile {
+        +id: BigAutoField (PK)
+        +user: User (OneToOne, 1)
+        +role: CharField(5) [admin, user]
+        +image: ImageField (opcional)
+        +sectors: Sector (ManyToMany, 0..* em cada lado)
+    }
+
+    class Sector {
+        +id: BigAutoField (PK)
+        +name: CharField(100)
+        +description: TextField (opcional)
+        +is_active: BooleanField
+    }
+}
+
+package "Atendimento" {
+    class Ticket {
+        +id: BigAutoField (PK)
+        +title: CharField(150)
+        +description: TextField
+        +requester: User (ForeignKey, 1)
+        +assignee: User (ForeignKey, 0..1)
+        +status: TicketStatus (ForeignKey, 1)
+        +priority: Priority (ForeignKey, 1)
+        +sectors: Sector (ManyToMany, Ticket 1..*, Sector 0..*)
+        +deadline: DateTimeField (opcional)
+        +waiting_since: DateTimeField (opcional)
+        +completed_at: DateTimeField (opcional)
+        +priority_escalated_at: DateTimeField (opcional)
+        +created_at: DateTimeField
+        +updated_at: DateTimeField
+    }
+
+    class TicketStatus {
+        +id: BigAutoField (PK)
+        +name: CharField(50)
+        +order: PositiveIntegerField
+        +color: CharField(20)
+        +is_final: BooleanField
+    }
+
+    class Priority {
+        +id: BigAutoField (PK)
+        +name: CharField(50)
+        +level: PositiveIntegerField
+        +color: CharField(20)
+    }
+}
+
+package "Registros do chamado" {
+    class TicketComment {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +author: User (ForeignKey, 1)
+        +content: TextField
+        +created_at: DateTimeField
+        +updated_at: DateTimeField
+    }
+
+    class TicketInteraction {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +author: User (ForeignKey, 1)
+        +interaction_type: CharField(20)
+        +description: TextField
+        +created_at: DateTimeField
+    }
+
+    class TicketAttachment {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +uploaded_by: User (ForeignKey, 1)
+        +file: FileField
+        +description: CharField(150, opcional)
+        +uploaded_at: DateTimeField
+    }
+
+    class TicketRouting {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +author: User (ForeignKey, 1)
+        +source_sector: Sector (ForeignKey, 0..1)
+        +target_sector: Sector (ForeignKey, 1)
+        +note: TextField (opcional)
+        +created_at: DateTimeField
+    }
+
+    class TicketNotification {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +user: User (ForeignKey, 1)
+        +message: CharField(255)
+        +created_at: DateTimeField
+        +read_at: DateTimeField (opcional)
+    }
+
+    class TicketDependency {
+        +id: BigAutoField (PK)
+        +ticket: Ticket (ForeignKey, 1)
+        +depends_on: Ticket (ForeignKey, 1)
+        +unique(ticket, depends_on)
+    }
+}
+
+package "Configurações e conteúdo" {
+    class TicketWorkflowSettings {
+        +id: PositiveSmallIntegerField (PK, valor 1)
+        +wait_warning_hours: PositiveIntegerField
+        +wait_critical_hours: PositiveIntegerField
+        +reopen_window_days: PositiveIntegerField
+    }
+
+    class FAQ {
+        +id: BigAutoField (PK)
+        +question: CharField(255)
+        +answer: TextField
+    }
+}
+
+legend bottom
+  Observação: classes agrupadas por área e relações descritas nos campos para evitar linhas cruzadas.
+  (PK) chave primária | FK: referência a outro modelo | M2M: muitos-para-muitos
+endlegend
+@enduml

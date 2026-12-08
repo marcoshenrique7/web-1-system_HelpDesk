@@ -20,11 +20,20 @@
 <form class="card kanban-filter-card mb-4" method="get">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-lg-6">
+            <div class="col-lg-4">
                 <label class="form-label" for="kanban-search">Buscar chamados</label>
                 <input class="form-control" id="kanban-search" type="search" name="q" value="{{ request.GET.q }}" placeholder="Título, descrição ou solicitante">
             </div>
-            <div class="col-md-6 col-lg-4">
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-queue">Fila</label>
+                <select class="form-select" id="kanban-queue" name="queue">
+                    <option value="">Todas</option>
+                    <option value="pending" {% if request.GET.queue == 'pending' %}selected{% endif %}>Pendentes</option>
+                    <option value="completed" {% if request.GET.queue == 'completed' %}selected{% endif %}>Realizados</option>
+                    <option value="waiting" {% if request.GET.queue == 'waiting' %}selected{% endif %}>Aguardando responsável</option>
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
                 <label class="form-label" for="kanban-priority">Prioridade</label>
                 <select class="form-select" id="kanban-priority" name="priority">
                     <option value="">Todas as prioridades</option>
@@ -41,6 +50,33 @@
                     <option value="{{ status.pk }}" {% if request.GET.status == status.pk|stringformat:'s' %}selected{% endif %}>{{ status.name }}</option>
                     {% endfor %}
                 </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-sector">Setor</label>
+                <select class="form-select" id="kanban-sector" name="sector">
+                    <option value="">Todos</option>
+                    {% for sector in sector_choices %}
+                    <option value="{{ sector.pk }}" {% if request.GET.sector == sector.pk|stringformat:'s' %}selected{% endif %}>{{ sector.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-assignee">Responsável</label>
+                <select class="form-select" id="kanban-assignee" name="assignee">
+                    <option value="">Todos</option>
+                    <option value="unassigned" {% if request.GET.assignee == 'unassigned' %}selected{% endif %}>Sem responsável</option>
+                    {% for user_id, username in assignee_choices %}
+                    <option value="{{ user_id }}" {% if request.GET.assignee == user_id|stringformat:'s' %}selected{% endif %}>{{ username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-date-from">Criado a partir de</label>
+                <input class="form-control" id="kanban-date-from" type="date" name="date_from" value="{{ request.GET.date_from }}">
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-date-to">Criado até</label>
+                <input class="form-control" id="kanban-date-to" type="date" name="date_to" value="{{ request.GET.date_to }}">
             </div>
             <div class="col-12 d-flex justify-content-end gap-2">
                 <a class="btn btn-outline-secondary" href="{% url 'tickets:kanban' %}">Limpar filtros</a>
@@ -70,12 +106,12 @@
                 data-kanban-card
                 data-ticket-id="{{ ticket.pk }}"
                 data-status-id="{{ ticket.status_id }}"
-                data-can-move="{% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}true{% else %}false{% endif %}"
+                data-can-move="{% if ticket.assignee == user or can_manage_ticket_status or ticket.requester == user and not ticket.assignee %}true{% else %}false{% endif %}"
                 aria-grabbed="false"
             >
                 <div class="kanban-card-heading">
                     <span class="kanban-ticket-number">#{{ ticket.pk }}</span>
-                    {% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}
+                    {% if ticket.assignee == user or can_manage_ticket_status or ticket.requester == user and not ticket.assignee %}
                     <span class="kanban-drag-handle" aria-hidden="true" title="Arraste para outra coluna"><i class="bi bi-grip-vertical"></i></span>
                     {% endif %}
                 </div>
@@ -83,10 +119,11 @@
                 <div class="kanban-card-badges">
                     <span class="badge text-bg-{{ ticket.priority.color|default:'secondary' }}">{{ ticket.priority.name }}</span>
                     {% if ticket.deadline %}<span class="kanban-deadline"><i class="bi bi-calendar3 me-1"></i>{{ ticket.deadline|date:"d/m/Y" }}</span>{% endif %}
+                    {% if ticket.wait_alert == 'critical' %}<span class="badge text-bg-danger">Espera crítica</span>{% elif ticket.wait_alert == 'warning' %}<span class="badge text-bg-warning">Aguardando</span>{% endif %}
                 </div>
                 <div class="kanban-card-footer">
                     <span class="kanban-requester" title="Solicitante"><i class="bi bi-person me-1"></i>{{ ticket.requester.get_full_name|default:ticket.requester.username }}</span>
-                    {% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}
+                    {% if ticket.assignee == user or can_manage_ticket_status or ticket.requester == user and not ticket.assignee %}
                     <form class="kanban-status-form" method="post" action="{% url 'tickets:status-change' ticket.pk %}">
                         {% csrf_token %}
                         <label class="visually-hidden" for="ticket-status-{{ ticket.pk }}">Alterar status de {{ ticket.title }}</label>
@@ -115,5 +152,5 @@
     {% endfor %}
 </div>
 
-<script src="{% static 'spark-admin/js/ticket-kanban.js' %}?v=3" defer></script>
+<script src="{% static 'spark-admin/js/ticket-kanban.js' %}?v=4" defer></script>
 {% endblock %}

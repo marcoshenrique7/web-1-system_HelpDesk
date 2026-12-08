@@ -9,9 +9,17 @@
 </div>
 <div class="card shadow-sm">
   <div class="card-body">
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       {{ form.non_field_errors }}
+      <div class="profile-photo-editor mb-4">
+        {% if request.user.profile.image %}
+          <img id="profile-image-preview" class="profile-photo-preview" src="{{ request.user.profile.image.url }}" alt="Foto de perfil atual">
+        {% else %}
+          <div id="profile-image-preview" class="profile-photo-preview profile-photo-placeholder"><i class="bi bi-person-fill"></i></div>
+        {% endif %}
+        <div class="profile-photo-help">Escolha uma imagem para atualizar sua foto de perfil. A prévia muda ao selecionar o arquivo.</div>
+      </div>
       {% for field in form %}
         <div class="mb-3">
           <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -24,4 +32,26 @@
     </form>
   </div>
 </div>
+<script>
+  const imageInput = document.getElementById("profile-image-input");
+  const imagePreview = document.getElementById("profile-image-preview");
+  imageInput?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (imagePreview.tagName === "IMG") {
+        imagePreview.src = reader.result;
+      } else {
+        const image = document.createElement("img");
+        image.id = "profile-image-preview";
+        image.className = "profile-photo-preview";
+        image.alt = "Prévia da nova foto de perfil";
+        image.src = reader.result;
+        imagePreview.replaceWith(image);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+</script>
 {% endblock %}

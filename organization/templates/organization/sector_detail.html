@@ -1,0 +1,19 @@
+{% extends 'tickets/base.html' %}
+{% block title %}{{ sector.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="page-subtitle mb-1">Detalhes do setor</p>
+        <h1 class="page-title">{{ sector.name }}</h1>
+    </div>
+    <a class="btn btn-primary" href="{% url 'organization:update' sector.pk %}"><i class="bi bi-pencil me-1"></i>Editar</a>
+</div>
+<div class="card">
+    <div class="card-body p-4">
+        <p><strong>Situação:</strong> {% if sector.is_active %}Ativo{% else %}Desativado{% endif %}</p>
+        <h2 class="h6">Descrição</h2>
+        <p class="mb-0">{{ sector.description|default:'Sem descrição cadastrada.'|linebreaksbr }}</p>
+    </div>
+</div>
+<a class="btn btn-link px-0 mt-3" href="{% url 'organization:sector-list' %}"><i class="bi bi-arrow-left me-1"></i>Voltar aos setores</a>
+{% endblock %}

@@ -1,12 +1,13 @@
 from django.urls import path
 
-from .views import FAQCreateView, FAQDeleteView, FAQListView, FAQUpdateView
+from . import views
 
 app_name = 'faq'
 
 urlpatterns = [
-    path('', FAQListView.as_view(), name='list'),
-    path('nova/', FAQCreateView.as_view(), name='create'),
-    path('<int:pk>/editar/', FAQUpdateView.as_view(), name='update'),
-    path('<int:pk>/excluir/', FAQDeleteView.as_view(), name='delete'),
+    path('', views.faq_list, name='list'),
+    path('nova/', views.faq_create, name='create'),
+    path('<int:pk>/', views.faq_detail, name='detail'),
+    path('<int:pk>/editar/', views.faq_update, name='update'),
+    path('<int:pk>/excluir/', views.faq_delete, name='delete'),
 ]

@@ -323,6 +323,10 @@ a:hover {
     background-color: var(--brand-forest-medium);
 }
 
+.sidebar-profile img.sidebar-profile-img {
+    display: block;
+}
+
 .sidebar-profile-info {
     flex-grow: 1;
     min-width: 0; /* allows text truncation */
@@ -1596,36 +1600,29 @@ span.flatpickr-weekday {
 --------------------------------------------------------------------- */
 .footer-custom {
     margin-top: auto;
-    padding-top: 1.25rem;
-    border-top: 1px solid rgba(11, 19, 15, 0.06);
+    padding: 1.1rem 1.25rem;
+    border: 1px solid rgba(11, 19, 15, 0.08);
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.72);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    font-size: 0.85rem;
+    gap: 1rem;
     color: var(--text-muted-green);
-    transition: all 0.3s ease;
 }
 
-.footer-left {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-}
-
-.footer-logo {
-    font-weight: 700;
-    color: var(--text-main);
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.footer-logo i {
+.footer-mark {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: 0 0 2.75rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.75rem;
+    background: rgba(45, 106, 79, 0.1);
     color: var(--brand-forest-medium);
-    font-size: 0.95rem;
+    font-size: 1.15rem;
+}
+
+.footer-mark i {
     display: inline-block;
     animation: rotateLogo 12s linear infinite;
 }
@@ -1635,106 +1632,73 @@ span.flatpickr-weekday {
     to { transform: rotate(360deg); }
 }
 
-.footer-separator {
-    color: var(--border-light);
-    opacity: 0.6;
-    user-select: none;
-}
-
-.footer-copy {
-    display: flex;
+.footer-details {
+    display: grid;
+    grid-template-columns: minmax(15rem, 1.5fr) minmax(12rem, 1.2fr) minmax(9rem, 0.7fr);
     align-items: center;
-    gap: 0.35rem;
+    gap: 1.25rem 2rem;
+    min-width: 0;
+    width: 100%;
 }
 
-.footer-heart {
-    font-size: 0.75rem;
-    display: inline-block;
-    animation: heartBeat 1.5s ease infinite;
-}
-
-@keyframes heartBeat {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.2); }
-}
-
-.footer-right {
+.footer-item {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
 }
 
-.footer-links {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-}
-
-.footer-link {
+.footer-label {
     color: var(--text-muted-green);
-    font-weight: 600;
-    transition: color 0.25s ease-in-out;
-    text-decoration: none;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
 }
 
-.footer-link:hover {
-    color: var(--brand-forest-dark);
-    text-decoration: none;
+.footer-value {
+    color: var(--text-main);
+    font-size: 0.82rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
-
-.footer-link .status-dot {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    background-color: var(--sys-green);
-    border-radius: 50%;
-    margin-left: 0.35rem;
-    vertical-align: middle;
-    box-shadow: 0 0 6px var(--sys-green);
-    animation: statusPulse 2s infinite;
-}
-
-@keyframes statusPulse {
-    0% {
-        box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+@media (max-width: 900px) {
+    .footer-details {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.85rem 1.5rem;
     }
-    70% {
-        box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
-    }
-    100% {
-        box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+
+    .footer-authors {
+        grid-column: 1 / -1;
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 576px) {
     .footer-custom {
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
+        align-items: flex-start;
+        padding: 1rem;
+        gap: 0.75rem;
         margin-top: 1.5rem;
-        gap: 1rem;
     }
-    
-    .footer-left {
-        flex-direction: column;
-        gap: 0.5rem;
-        align-items: center;
+
+    .footer-mark {
+        width: 2.4rem;
+        height: 2.4rem;
+        flex-basis: 2.4rem;
+        font-size: 1rem;
     }
-    
-    .footer-separator {
-        display: none;
+
+    .footer-details {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
     }
-    
-    .footer-links {
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 1rem;
+
+    .footer-authors {
+        grid-column: auto;
     }
 }
-
 /* ---------------------------------------------------------------------
    13. Login Page Styles (.login-wrapper)
 --------------------------------------------------------------------- */
@@ -3584,6 +3548,36 @@ span.flatpickr-weekday {
 .account-user-avatar {
     background: var(--brand-lime);
     color: var(--brand-forest-dark);
+    object-fit: cover;
+}
+
+.profile-photo-editor {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+}
+
+.profile-photo-preview {
+    align-items: center;
+    background: var(--brand-lime);
+    border-radius: 50%;
+    color: var(--brand-forest-dark);
+    display: flex;
+    flex: 0 0 6rem;
+    height: 6rem;
+    justify-content: center;
+    object-fit: cover;
+    width: 6rem;
+}
+
+.profile-photo-placeholder {
+    font-size: 2rem;
+}
+
+.profile-photo-help {
+    color: var(--text-muted-green);
+    font-size: 0.9rem;
+    max-width: 30rem;
 }
 
 .account-user-name {

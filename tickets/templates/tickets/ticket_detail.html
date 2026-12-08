@@ -7,7 +7,10 @@
         <h1 class="page-title">{{ ticket.title }}</h1>
     </div>
     <div class="d-flex gap-2">
-        {% if ticket.requester == user %}<a class="btn btn-primary" href="{% url 'tickets:update' ticket.pk %}"><i class="bi bi-pencil me-2"></i>Editar</a><a class="btn btn-outline-danger" href="{% url 'tickets:delete' ticket.pk %}"><i class="bi bi-trash"></i></a>{% endif %}
+        {% if can_edit_ticket %}<a class="btn btn-primary" href="{% url 'tickets:update' ticket.pk %}"><i class="bi bi-pencil me-2"></i>Editar</a>{% endif %}
+        {% if can_cancel_ticket %}<form method="post" action="{% url 'tickets:cancel' ticket.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-1"></i>Cancelar</button></form>{% endif %}
+        {% if can_delete_ticket %}<a class="btn btn-outline-danger" href="{% url 'tickets:delete' ticket.pk %}"><i class="bi bi-trash"></i></a>{% endif %}
+        {% if can_reopen_ticket %}<form method="post" action="{% url 'tickets:reopen' ticket.pk %}">{% csrf_token %}<button class="btn btn-success" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Reabrir</button></form>{% endif %}
         {% if can_assume_ticket %}<form method="post" action="{% url 'tickets:ticket-assume' ticket.pk %}">{% csrf_token %}<button class="btn btn-success btn-lg" type="submit"><i class="bi bi-person-check me-2"></i>Assumir chamado</button></form>{% endif %}
     </div>
 </div>
@@ -41,34 +44,53 @@
             <span class="text-muted">Nenhum setor informado</span>
         {% endfor %}
         <hr>
-        <small class="text-muted">Criado em {{ ticket.created_at|date:"d/m/Y H:i" }}{% if ticket.deadline %} · Prazo: {{ ticket.deadline|date:"d/m/Y H:i" }}{% endif %}</small>
+        <small class="text-muted">Criado em {{ ticket.created_at|date:"d/m/Y H:i" }}{% if ticket.deadline %} · Prazo: {{ ticket.deadline|date:"d/m/Y H:i" }}{% endif %}{% if ticket.completed_at %} · Concluído em: {{ ticket.completed_at|date:"d/m/Y H:i" }}{% endif %}</small>
+        {% if ticket.wait_alert == 'critical' %}<div class="alert alert-danger mt-3 mb-0">Este chamado está aguardando responsável há mais de {{ workflow_settings.wait_critical_hours }} horas.</div>{% elif ticket.wait_alert == 'warning' %}<div class="alert alert-warning mt-3 mb-0">Este chamado está aguardando responsável há mais de {{ workflow_settings.wait_warning_hours }} horas.</div>{% endif %}
     </div>
 </div>
+
+<div class="card mt-4"><div class="card-body p-4">
+    <h2 class="h5 mb-3">Dependências</h2>
+    {% for dependency in ticket.dependencies.all %}
+    <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+        <span><a href="{{ dependency.depends_on.get_absolute_url }}">#{{ dependency.depends_on.pk }} — {{ dependency.depends_on.title }}</a> · {{ dependency.depends_on.status.name }}</span>
+        {% if can_manage_ticket or ticket.requester == user or ticket.assignee == user %}<form method="post" action="{% url 'tickets:dependency-remove' ticket.pk dependency.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button></form>{% endif %}
+    </div>
+    {% empty %}<p class="text-muted">Este chamado não depende de outros.</p>{% endfor %}
+    {% if can_manage_ticket or ticket.requester == user or ticket.assignee == user %}
+    <form class="row g-2 align-items-end mt-2" method="post" action="{% url 'tickets:dependency-create' ticket.pk %}">
+        {% csrf_token %}
+        <div class="col-md-9"><label class="form-label" for="{{ dependency_form.depends_on.id_for_label }}">Aguardar conclusão do chamado</label>{{ dependency_form.depends_on }}</div>
+        <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Adicionar dependência</button></div>
+    </form>
+    {% endif %}
+    {% if unresolved_dependencies %}<p class="text-warning mt-3 mb-0">A conclusão está bloqueada enquanto houver dependências abertas.</p>{% endif %}
+</div></div>
 
 <div class="row g-4 mt-1">
     <div class="col-lg-7">
         <div class="card mb-4"><div class="card-body p-4">
             <h2 class="h5 mb-3">Comentários</h2>
-            {% for comment in ticket.comments.all %}<div class="border-bottom pb-3 mb-3"><div class="d-flex justify-content-between"><strong>{{ comment.author }}</strong><small class="text-muted">{{ comment.created_at|date:'d/m/Y H:i' }}</small></div><p class="mt-2 mb-2">{{ comment.content|linebreaksbr }}</p>{% if user.is_superuser or comment.author == user or ticket.requester == user %}<a class="btn btn-sm btn-link px-0" href="{% url 'tickets:comment-update' comment.pk %}">Editar</a> <a class="btn btn-sm btn-link text-danger px-1" href="{% url 'tickets:comment-delete' comment.pk %}">Excluir</a>{% endif %}</div>{% empty %}<p class="text-muted">Nenhum comentário.</p>{% endfor %}
+            {% for comment in ticket.comments.all %}<div class="border-bottom pb-3 mb-3"><div class="d-flex justify-content-between"><strong>{{ comment.author }}</strong><small class="text-muted">{{ comment.created_at|date:'d/m/Y H:i' }}</small></div><p class="mt-2 mb-2">{{ comment.content|linebreaksbr }}</p>{% if can_manage_ticket or comment.author == user or ticket.requester == user %}<a class="btn btn-sm btn-link px-0" href="{% url 'tickets:comment-update' comment.pk %}">Editar</a> <a class="btn btn-sm btn-link text-danger px-1" href="{% url 'tickets:comment-delete' comment.pk %}">Excluir</a>{% endif %}</div>{% empty %}<p class="text-muted">Nenhum comentário.</p>{% endfor %}
             <form method="post" action="{% url 'tickets:comment-create' ticket.pk %}" enctype="multipart/form-data">{% csrf_token %}{{ comment_form.content }}<button class="btn btn-primary mt-3" type="submit">Adicionar comentário</button></form>
         </div></div>
 
         <div class="card"><div class="card-body p-4"><h2 class="h5 mb-3">Interações</h2>
-            {% for interaction in ticket.interactions.all %}<div class="border-bottom pb-3 mb-3"><div class="d-flex justify-content-between"><strong>{{ interaction.get_interaction_type_display }}</strong><small class="text-muted">{{ interaction.created_at|date:'d/m/Y H:i' }}</small></div><p class="mt-2 mb-1">{{ interaction.description|linebreaksbr }}</p><small class="text-muted">Por {{ interaction.author }}</small><br><a class="btn btn-sm btn-link px-0" href="{% url 'tickets:interaction-update' interaction.pk %}">Editar</a> <a class="btn btn-sm btn-link text-danger px-1" href="{% url 'tickets:interaction-delete' interaction.pk %}">Excluir</a></div>{% empty %}<p class="text-muted">Nenhuma interação registrada.</p>{% endfor %}
+            {% for interaction in ticket.interactions.all %}<div class="border-bottom pb-3 mb-3"><div class="d-flex justify-content-between"><strong>{{ interaction.get_interaction_type_display }}</strong><small class="text-muted">{{ interaction.created_at|date:'d/m/Y H:i' }}</small></div><p class="mt-2 mb-1">{{ interaction.description|linebreaksbr }}</p><small class="text-muted">Por {{ interaction.author }}</small><br>{% if can_manage_ticket or interaction.author == user or ticket.requester == user %}<a class="btn btn-sm btn-link px-0" href="{% url 'tickets:interaction-update' interaction.pk %}">Editar</a> <a class="btn btn-sm btn-link text-danger px-1" href="{% url 'tickets:interaction-delete' interaction.pk %}">Excluir</a>{% endif %}</div>{% empty %}<p class="text-muted">Nenhuma interação registrada.</p>{% endfor %}
             <form method="post" action="{% url 'tickets:interaction-create' ticket.pk %}">{% csrf_token %}<div class="mb-3">{{ interaction_form.interaction_type }}</div>{{ interaction_form.description }}<button class="btn btn-primary mt-3" type="submit">Registrar interação</button></form>
         </div></div>
     </div>
 
     <div class="col-lg-5"><div class="card"><div class="card-body p-4"><h2 class="h5 mb-3">Anexos</h2>
-        {% for attachment in ticket.attachments.all %}<div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3"><div><a href="{{ attachment.file.url }}" target="_blank">{{ attachment.description|default:attachment.file.name }}</a><br><small class="text-muted">{{ attachment.uploaded_by }} · {{ attachment.uploaded_at|date:'d/m/Y H:i' }}</small></div>{% if user.is_superuser or attachment.uploaded_by == user or ticket.requester == user %}<div class="d-flex gap-1"><a class="btn btn-sm btn-outline-primary" href="{% url 'tickets:attachment-update' attachment.pk %}"><i class="bi bi-pencil"></i></a><a class="btn btn-sm btn-outline-danger" href="{% url 'tickets:attachment-delete' attachment.pk %}"><i class="bi bi-trash"></i></a></div>{% endif %}</div>{% empty %}<p class="text-muted">Nenhum anexo.</p>{% endfor %}
+        {% for attachment in ticket.attachments.all %}<div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3"><div><a href="{{ attachment.file.url }}" target="_blank">{{ attachment.description|default:attachment.file.name }}</a><br><small class="text-muted">{{ attachment.uploaded_by }} · {{ attachment.uploaded_at|date:'d/m/Y H:i' }}</small></div>{% if can_manage_ticket or attachment.uploaded_by == user or ticket.requester == user %}<div class="d-flex gap-1"><a class="btn btn-sm btn-outline-primary" href="{% url 'tickets:attachment-update' attachment.pk %}"><i class="bi bi-pencil"></i></a><a class="btn btn-sm btn-outline-danger" href="{% url 'tickets:attachment-delete' attachment.pk %}"><i class="bi bi-trash"></i></a></div>{% endif %}</div>{% empty %}<p class="text-muted">Nenhum anexo.</p>{% endfor %}
         <form method="post" action="{% url 'tickets:attachment-create' ticket.pk %}" enctype="multipart/form-data">{% csrf_token %}<div class="mb-3">{{ attachment_form.file }}</div>{{ attachment_form.description }}<button class="btn btn-primary mt-3" type="submit"><i class="bi bi-paperclip me-2"></i>Enviar anexo</button></form>
     </div></div></div>
 </div>
 
-<div class="d-flex justify-content-between align-items-center mt-4"><h2 class="h6 mb-0">Setores envolvidos</h2>{% if user.is_superuser or ticket.assignee == user %}<a class="btn btn-sm btn-outline-primary" href="{% url 'tickets:ticket-sectors' ticket.pk %}"><i class="bi bi-diagram-3 me-1"></i>Gerenciar setores</a>{% endif %}</div>
+<div class="d-flex justify-content-between align-items-center mt-4"><h2 class="h6 mb-0">Setores envolvidos</h2>{% if can_manage_ticket or ticket.assignee == user %}<a class="btn btn-sm btn-outline-primary" href="{% url 'tickets:ticket-sectors' ticket.pk %}"><i class="bi bi-diagram-3 me-1"></i>Gerenciar setores</a>{% endif %}</div>
 <div class="mt-2">
 {% for sector in ticket.sectors.all %}
-    <span class="badge text-bg-light border me-1 mb-1">{{ sector.name }}{% if user.is_superuser or ticket.assignee == user %}<form method="post" action="{% url 'tickets:ticket-sector-remove' ticket.pk sector.pk %}" class="d-inline ms-1">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm text-danger p-0 align-baseline" title="Remover setor"><i class="bi bi-x-lg"></i></button></form>{% endif %}</span>
+    <span class="badge text-bg-light border me-1 mb-1">{{ sector.name }}{% if can_manage_ticket or ticket.assignee == user %}<form method="post" action="{% url 'tickets:ticket-sector-remove' ticket.pk sector.pk %}" class="d-inline ms-1">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm text-danger p-0 align-baseline" title="Remover setor"><i class="bi bi-x-lg"></i></button></form>{% endif %}</span>
 {% empty %}<span class="text-muted">Nenhum setor informado</span>{% endfor %}
 </div>
 <a class="btn btn-link px-0 mt-3" href="{% url 'tickets:list' %}"><i class="bi bi-arrow-left me-1"></i>Voltar aos chamados</a>
@@ -92,7 +114,7 @@
     {% endfor %}
     </div></div>
 
-    {% if user.is_superuser or ticket.assignee == user %}
+    {% if can_manage_ticket or ticket.assignee == user %}
     <form method="post" action="{% url 'tickets:ticket-routing' ticket.pk %}" class="mt-4">
         {% csrf_token %}
         <div class="row g-3 align-items-end"><div class="col-md-5"><label class="form-label" for="id_target_sector">Encaminhar para o setor</label>{{ routing_form.target_sector }}</div><div class="col-md-5"><label class="form-label" for="id_note">Observação</label>{{ routing_form.note }}</div><div class="col-md-2"><button class="btn btn-warning w-100" type="submit"><i class="bi bi-arrow-right-circle me-1"></i>Encaminhar</button></div></div>

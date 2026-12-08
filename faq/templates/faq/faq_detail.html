@@ -1,0 +1,20 @@
+{% extends 'tickets/base.html' %}
+{% block title %}{{ faq.question }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="page-subtitle mb-1">Pergunta frequente</p>
+        <h1 class="page-title">{{ faq.question }}</h1>
+    </div>
+    {% if can_manage_faq %}
+    <a class="btn btn-primary" href="{% url 'faq:update' faq.pk %}"><i class="bi bi-pencil me-1"></i>Editar</a>
+    {% endif %}
+</div>
+<div class="card">
+    <div class="card-body p-4">
+        <h2 class="h6">Resposta</h2>
+        <p class="mb-0" style="white-space: pre-line">{{ faq.answer }}</p>
+    </div>
+</div>
+<a class="btn btn-link px-0 mt-3" href="{% url 'faq:list' %}"><i class="bi bi-arrow-left me-1"></i>Voltar às perguntas</a>
+{% endblock %}

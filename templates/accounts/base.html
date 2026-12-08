@@ -27,7 +27,7 @@
       </nav>
       <div class="account-topbar-actions">
         <div class="account-user-pill" title="{{ request.user.email }}">
-          <span class="account-user-avatar"><i class="bi bi-person-fill"></i></span>
+          {% if request.user.profile.image %}<img class="account-user-avatar" src="{{ request.user.profile.image.url }}" alt="Foto de perfil">{% else %}<span class="account-user-avatar"><i class="bi bi-person-fill"></i></span>{% endif %}
           <span class="account-user-name">{{ request.user.get_full_name|default:request.user.email }}</span>
         </div>
       <form class="account-logout-form" method="post" action="{% url 'accounts:logout' %}">

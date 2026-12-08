@@ -56,13 +56,14 @@
           {% if can_manage_users %}
           <li class="sidebar-menu-item"><a href="{% url 'tickets:priorities' %}" class="sidebar-menu-link"><i class="bi bi-speedometer2"></i><span>Prioridades</span></a></li>
           <li class="sidebar-menu-item"><a href="{% url 'tickets:statuses' %}" class="sidebar-menu-link"><i class="bi bi-list-check"></i><span>Status</span></a></li>
+          <li class="sidebar-menu-item"><a href="{% url 'tickets:workflow-settings' %}" class="sidebar-menu-link"><i class="bi bi-clock-history"></i><span>Tempos do fluxo</span></a></li>
           {% endif %}
         </ul>
       </div>
     </div>
 
     <div class="sidebar-profile">
-      <div class="sidebar-profile-img d-flex align-items-center justify-content-center bg-forest-medium text-lime"><i class="bi bi-person-fill"></i></div>
+      {% if user.profile.image %}<img class="sidebar-profile-img" src="{{ user.profile.image.url }}" alt="Foto de {{ user.get_full_name|default:user.username }}">{% else %}<div class="sidebar-profile-img d-flex align-items-center justify-content-center bg-forest-medium text-lime"><i class="bi bi-person-fill"></i></div>{% endif %}
       <div class="sidebar-profile-info"><div class="sidebar-profile-name">{{ user.get_full_name|default:user.username }}</div><div class="sidebar-profile-email">{{ user.email|default:"Usuário HelpDesk" }}</div></div>
     </div>
   </div>
@@ -106,12 +107,12 @@
       </div>
 
       <!-- Mid navbar: search pill -->
-      <div class="navbar-search-wrapper">
-        <input type="text" class="navbar-search-input" placeholder="Buscar chamados..." id="main-search">
-        <button class="navbar-search-btn" aria-label="Search">
+      <form class="navbar-search-wrapper" method="get" action="{% url 'tickets:list' %}">
+        <input type="search" class="navbar-search-input" placeholder="Buscar chamados..." id="main-search" name="q" aria-label="Buscar chamados">
+        <button class="navbar-search-btn" type="submit" aria-label="Buscar chamados">
           <i class="bi bi-search"></i>
         </button>
-      </div>
+      </form>
 
       <!-- Right actions -->
       <div class="navbar-actions">
@@ -123,49 +124,30 @@
           <button class="navbar-action-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"
             aria-expanded="false" id="btn-notifications" data-bs-auto-close="outside">
             <i class="bi bi-bell"></i>
-            <span class="navbar-action-badge"></span>
+            {% if ticket_notification_count %}<span class="navbar-action-badge">{{ ticket_notification_count }}</span>{% endif %}
           </button>
           <div class="dropdown-menu dropdown-menu-end dropdown-menu-notification p-0"
             aria-labelledby="btn-notifications">
             <div class="notification-header">
-              <h6 class="notification-title">Notifications</h6>
-              <button class="btn-clear-all" type="button">Mark all read</button>
+              <h6 class="notification-title">Notificações</h6>
+              <span class="small text-muted">{{ ticket_notification_count }} não lida(s)</span>
             </div>
             <div class="notification-list">
-              <!-- Sale Notification -->
-              <a href="#" class="notification-item">
-                <div class="notification-icon bg-success text-white">
-                  <i class="bi bi-wallet2"></i>
-                </div>
-                <div class="notification-content">
-                  <p class="notification-text">New sale received: <strong>$150.00</strong></p>
-                  <span class="notification-time">2 mins ago</span>
-                </div>
-                <span class="notification-unread-dot"></span>
-              </a>
-              <!-- User Registration Notification -->
-              <a href="#" class="notification-item">
-                <div class="notification-icon bg-primary text-white">
-                  <i class="bi bi-person-plus-fill"></i>
-                </div>
-                <div class="notification-content">
-                  <p class="notification-text">New user registered: <strong>John Doe</strong></p>
-                  <span class="notification-time">1 hour ago</span>
-                </div>
-                <span class="notification-unread-dot"></span>
-              </a>
-              <!-- Low Stock Notification -->
-              <a href="#" class="notification-item">
-                <div class="notification-icon bg-warning text-dark">
-                  <i class="bi bi-box-seam-fill"></i>
-                </div>
-                <div class="notification-content">
-                  <p class="notification-text">Stock running low: <strong>Hoodie</strong></p>
-                  <span class="notification-time">3 hours ago</span>
-                </div>
-              </a>
+              {% for notification in ticket_notifications %}
+              <form method="post" action="{% url 'tickets:notification-read' notification.pk %}">
+                {% csrf_token %}
+                <button class="notification-item btn btn-link text-start text-decoration-none w-100" type="submit">
+                  <span class="notification-icon bg-primary text-white"><i class="bi bi-ticket-detailed"></i></span>
+                  <span class="notification-content">
+                    <span class="notification-text">{{ notification.message }}</span>
+                    <span class="notification-time">{{ notification.created_at|date:"d/m/Y H:i" }} · Chamado #{{ notification.ticket_id }}</span>
+                  </span>
+                  <span class="notification-unread-dot"></span>
+                </button>
+              </form>
+              {% empty %}<p class="text-muted text-center p-3 mb-0">Nenhuma notificação nova.</p>{% endfor %}
             </div>
-            <a href="#" class="notification-footer">View All Notifications</a>
+            <a href="{% url 'tickets:list' %}" class="notification-footer">Ver chamados</a>
           </div>
         </div>
 
@@ -173,7 +155,7 @@
         <div class="dropdown ms-2">
           <button class="navbar-profile-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"
             aria-expanded="false" id="profile-dropdown">
-            <img src="{% static 'spark-admin/images/avatar.png' %}" alt="Profile Image" class="navbar-profile-img">
+            {% if user.profile.image %}<img src="{{ user.profile.image.url }}" alt="Foto de perfil" class="navbar-profile-img">{% else %}<img src="{% static 'spark-admin/images/avatar.png' %}" alt="Foto de perfil" class="navbar-profile-img">{% endif %}
             <span class="navbar-profile-name d-none d-md-inline">{{ user.get_full_name|default:user.username }}</span>
             <i class="bi bi-chevron-down navbar-profile-caret"></i>
           </button>
@@ -218,26 +200,33 @@
       <div class="col-sm-6 col-xl-3"><div class="card card-stat"><span class="stat-label">Sem responsável</span><div class="stat-value">{{ unassigned_tickets }}</div><a class="text-decoration-none small text-warning" href="{% url 'tickets:list' %}">Encontrar chamados <i class="bi bi-arrow-right"></i></a></div></div>
     </div>
 
+    {% if can_view_ticket_reports %}
+    <div class="row g-4 mb-4">
+      <div class="col-xl-3"><div class="card card-stat h-100"><span class="stat-label">Tempo médio até conclusão</span><div class="stat-value">{% if average_resolution_hours != None %}{{ average_resolution_hours }} h{% else %}—{% endif %}</div><span class="text-muted small">Calculado sobre chamados concluídos.</span></div></div>
+      <div class="col-xl-3"><div class="card h-100"><div class="card-header"><h2 class="card-title">Chamados por status</h2></div><div class="table-responsive"><table class="table table-sm mb-0"><tbody>{% for report in status_reports %}<tr><td>{{ report.name }}</td><td class="text-end fw-semibold">{{ report.ticket_count }}</td></tr>{% empty %}<tr><td class="text-muted">Sem dados.</td></tr>{% endfor %}</tbody></table></div></div></div>
+      <div class="col-xl-3"><div class="card h-100"><div class="card-header"><h2 class="card-title">Chamados por setor</h2></div><div class="table-responsive"><table class="table table-sm mb-0"><tbody>{% for report in sector_reports %}<tr><td>{{ report.name }}</td><td class="text-end fw-semibold">{{ report.ticket_count }}</td></tr>{% empty %}<tr><td class="text-muted">Sem dados.</td></tr>{% endfor %}</tbody></table></div></div></div>
+      <div class="col-xl-3"><div class="card h-100"><div class="card-header"><h2 class="card-title">Chamados por responsável</h2></div><div class="table-responsive"><table class="table table-sm mb-0"><tbody>{% for report in assignment_reports %}<tr><td>{{ report.get_full_name|default:report.username }}</td><td class="text-end fw-semibold">{{ report.assigned_ticket_count }}</td></tr>{% empty %}<tr><td class="text-muted">Sem chamados atribuídos.</td></tr>{% endfor %}</tbody></table></div></div></div>
+    </div>
+    {% endif %}
+
     <div class="card mb-4"><div class="card-header"><h2 class="card-title">Chamados recentes</h2><a class="btn btn-sm btn-primary" href="{% url 'tickets:create' %}"><i class="bi bi-plus-lg me-1"></i>Novo chamado</a></div><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>#</th><th>Título</th><th>Status</th><th>Prioridade</th><th>Responsável</th><th></th></tr></thead><tbody>{% for ticket in recent_tickets %}<tr><td>{{ ticket.pk }}</td><td><a class="fw-semibold text-decoration-none" href="{{ ticket.get_absolute_url }}">{{ ticket.title }}</a></td><td><span class="badge text-bg-{{ ticket.status.color|default:'secondary' }}">{{ ticket.status.name }}</span></td><td><span class="badge text-bg-{{ ticket.priority.color|default:'secondary' }}">{{ ticket.priority.name }}</span></td><td>{{ ticket.assignee|default:'Não atribuído' }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ ticket.get_absolute_url }}">Abrir</a></td></tr>{% empty %}<tr><td colspan="6" class="text-center py-5 text-muted">Nenhum chamado cadastrado.</td></tr>{% endfor %}</tbody></table></div></div>
 
     <!-- START: Footer Component -->
     <footer class="footer-custom">
-      <div class="footer-left">
-        <span class="footer-logo">
-          <i class="bi bi-headset"></i> HelpDesk
-        </span>
-        <span class="footer-separator">|</span>
-        <span class="footer-copy">&copy; 2026 Made with <i class="bi bi-heart-fill text-danger footer-heart"></i> by<a
-            href="https://sparkadminpro.gumroad.com/" target="_blank">Spark Admin</a>• Distributed by <a
-            href="https://www.themewagon.com/" target="_blank">ThemeWagon</a> </span>
-      </div>
-      <div class="footer-right">
-        <ul class="footer-links">
-          <li><a href="{% url 'dashboard' %}" class="footer-link">Visão geral</a></li>
-          <li><a href="{% url 'tickets:list' %}" class="footer-link">Chamados</a></li>
-          <li><a href="#" class="footer-link">Help & Documentation</a></li>
-          <li><a href="#" class="footer-link">Status <span class="status-dot"></span></a></li>
-        </ul>
+      <div class="footer-mark" aria-hidden="true"><i class="bi bi-headset"></i></div>
+      <div class="footer-details">
+        <div class="footer-item footer-authors">
+          <span class="footer-label">Autores</span>
+          <span class="footer-value">Pedro Luiz Porto Araújo, Marcos Henrique Brito Souza e Thaylon Brenner Silva Guimarães</span>
+        </div>
+        <div class="footer-item">
+          <span class="footer-label">Disciplina</span>
+          <span class="footer-value">Laboratório de Programação Web I (LPW I)</span>
+        </div>
+        <div class="footer-item">
+          <span class="footer-label">Professor</span>
+          <span class="footer-value">Carlos Anderson</span>
+        </div>
       </div>
     </footer>
     <!-- END: Footer Component -->
