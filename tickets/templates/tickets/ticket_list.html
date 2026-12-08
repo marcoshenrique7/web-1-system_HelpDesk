@@ -1,0 +1,33 @@
+{% extends 'tickets/base.html' %}
+{% block title %}Chamados{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1 class="page-title">Chamados</h1><p class="page-subtitle">Consulte e gerencie as solicitações.</p></div>
+    <a class="btn btn-primary" href="{% url 'tickets:create' %}"><i class="bi bi-plus-lg me-2"></i>Novo chamado</a>
+</div>
+
+<div class="card mb-4"><div class="card-body">
+<form method="get"><div class="row g-3">
+    <div class="col-lg-5"><input class="form-control" type="search" name="q" value="{{ request.GET.q }}" placeholder="Buscar por título, descrição ou solicitante"></div>
+    <div class="col-md-4 col-lg-3"><select class="form-select" name="status"><option value="">Todos os status</option>{% for status in status_choices %}<option value="{{ status.pk }}" {% if request.GET.status == status.pk|stringformat:'s' %}selected{% endif %}>{{ status.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-5 col-lg-3"><select class="form-select" name="priority"><option value="">Todas as prioridades</option>{% for priority in priority_choices %}<option value="{{ priority.pk }}" {% if request.GET.priority == priority.pk|stringformat:'s' %}selected{% endif %}>{{ priority.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3 col-lg-1"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel"></i></button></div>
+</div></form>
+</div></div>
+
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+<thead><tr><th>#</th><th>Título</th><th>Prioridade</th><th>Status</th><th>Solicitante</th><th class="text-end">Ações</th></tr></thead>
+<tbody>{% for ticket in tickets %}<tr>
+<td>{{ ticket.pk }}</td><td><a href="{{ ticket.get_absolute_url }}" class="fw-semibold text-decoration-none">{{ ticket.title }}</a></td>
+<td><span class="badge text-bg-{{ ticket.priority.color|default:'secondary' }}">{{ ticket.priority.name }}</span></td>
+<td><span class="badge text-bg-{{ ticket.status.color|default:'secondary' }}">{{ ticket.status.name }}</span></td><td>{{ ticket.requester }}</td>
+<td class="text-end">{% if ticket.requester == user %}<a class="btn btn-sm btn-outline-primary" href="{% url 'tickets:update' ticket.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="6" class="text-center py-5 text-muted">Nenhum chamado encontrado.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+{% if is_paginated %}<nav class="mt-4"><ul class="pagination justify-content-center">
+{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}">Anterior</a></li>{% endif %}
+<li class="page-item disabled"><span class="page-link">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span></li>
+{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&priority={{ request.GET.priority }}">Próxima</a></li>{% endif %}
+</ul></nav>{% endif %}
+{% endblock %}

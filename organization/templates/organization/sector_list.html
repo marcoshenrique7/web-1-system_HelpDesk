@@ -1,0 +1,6 @@
+{% extends 'tickets/base.html' %}
+{% block title %}Setores{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1 class="page-title">Setores</h1><p class="page-subtitle">Cadastre os setores responsáveis pelos chamados.</p></div><a class="btn btn-primary" href="{% url 'organization:create' %}"><i class="bi bi-plus-lg me-2"></i>Novo setor</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Nome</th><th>Descrição</th><th class="text-end">Ações</th></tr></thead><tbody>{% for sector in sectors %}<tr><td class="fw-semibold">{{ sector.name }}</td><td>{{ sector.description|default:'—' }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'organization:update' sector.pk %}"><i class="bi bi-pencil"></i></a> <a class="btn btn-sm btn-outline-danger" href="{% url 'organization:delete' sector.pk %}"><i class="bi bi-trash"></i></a></td></tr>{% empty %}<tr><td colspan="3" class="text-center py-5 text-muted">Nenhum setor cadastrado.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}
