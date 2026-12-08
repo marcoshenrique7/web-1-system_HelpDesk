@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -28,7 +28,13 @@ class EmailAuthenticationForm(AuthenticationForm):
 
     def clean_username(self):
         username = self.cleaned_data["username"].strip()
-        return username.lower() if "@" in username else username
+        if "@" in username:
+            email = username.lower()
+            matching_username = User.objects.filter(
+                email__iexact=email
+            ).values_list("username", flat=True).first()
+            return matching_username or email
+        return username
 
 
 class StyledPasswordChangeForm(PasswordChangeForm):
@@ -36,6 +42,19 @@ class StyledPasswordChangeForm(PasswordChangeForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs["class"] = "form-control"
+
+
+class ProfileSetPasswordForm(SetPasswordForm):
+    """Form to choose a new password while signed in, without the old password."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Nova senha"
+        self.fields["new_password2"].label = "Confirme a nova senha"
+        for field in self.fields.values():
+            field.widget.attrs.update(
+                {"class": "form-control", "autocomplete": "new-password"}
+            )
 
 
 class UserForm(forms.ModelForm):
@@ -193,7 +212,7 @@ class AccountProfileForm(forms.ModelForm):
         label="Foto de perfil",
         required=False,
         widget=forms.ClearableFileInput(
-            attrs={"class": "form-control", "accept": "image/*", "id": "profile-image-input"}
+            attrs={"class": "profile-photo-input", "accept": "image/*", "id": "profile-image-input"}
         ),
     )
     email = forms.EmailField(

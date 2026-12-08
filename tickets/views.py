@@ -63,6 +63,7 @@ def _tickets_visible_to(user):
 
 
 def _filtered_tickets(user, params):
+    can_filter_by_sector = has_app_admin_access(user)
     queryset = _tickets_visible_to(user).select_related(
         'requester', 'assignee', 'priority', 'status'
     ).prefetch_related('sectors')
@@ -84,7 +85,7 @@ def _filtered_tickets(user, params):
         queryset = queryset.filter(status_id=status_id)
     if priority_id:
         queryset = queryset.filter(priority_id=priority_id)
-    if sector_id:
+    if can_filter_by_sector and sector_id:
         queryset = queryset.filter(sectors__pk=sector_id)
     if params.get('assignee') == 'unassigned':
         queryset = queryset.filter(assignee__isnull=True)
@@ -112,13 +113,15 @@ def _positive_id(value):
 
 
 def _filter_choices(user):
+    can_filter_by_sector = has_app_admin_access(user)
     visible_tickets = _tickets_visible_to(user)
     return {
         'status_choices': TicketStatus.objects.all(),
         'priority_choices': Priority.objects.all(),
-        'sector_choices': Sector.objects.filter(
-            ticket__in=visible_tickets
-        ).distinct(),
+        'sector_choices': (
+            Sector.objects.all().order_by('name') if can_filter_by_sector else ()
+        ),
+        'can_filter_by_sector': can_filter_by_sector,
         'assignee_choices': User.objects.filter(
             assigned_tickets__in=visible_tickets
         ).values_list('pk', 'username').distinct(),
@@ -930,7 +933,9 @@ def ticket_routing(request, pk):
         messages.error(request, 'Cadastre um status não final antes de encaminhar chamados.')
         return redirect('tickets:detail', pk=ticket.pk)
     status_changed = ticket.status_id != open_status.pk
-    ticket.sectors.add(target_sector)
+    # Encaminhar transfere a responsabilidade: o setor de origem deixa de
+    # enxergar a fila pendente e apenas o setor de destino pode assumi-la.
+    ticket.sectors.set([target_sector])
     ticket.assignee = None
     ticket.waiting_since = timezone.now()
     ticket.save(update_fields=['assignee', 'waiting_since', 'updated_at'])

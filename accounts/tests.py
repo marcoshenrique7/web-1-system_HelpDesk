@@ -273,3 +273,25 @@ class UserManagementTests(TestCase):
         self.assertRedirects(response, reverse("accounts:profile"))
         common_user.refresh_from_db()
         self.assertTrue(common_user.check_password("New-common-password-937!"))
+
+    def test_profile_password_help_text_is_in_portuguese(self):
+        response = self.client.get(reverse("accounts:profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Sua senha precisa conter pelo menos 8 caracteres.",
+        )
+        self.assertContains(
+            response,
+            "Informe a mesma senha informada anteriormente, para verificação.",
+        )
+        self.assertNotContains(response, "Your password")
+
+    def test_password_pages_load_visibility_toggle_script(self):
+        response = self.client.get(reverse("accounts:profile"))
+        self.assertContains(response, "spark-admin/js/auth.js")
+
+        self.client.logout()
+        response = self.client.get(reverse("accounts:login"))
+        self.assertContains(response, "spark-admin/js/auth.js")

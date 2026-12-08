@@ -13,36 +13,36 @@
 */
 
 document.addEventListener('DOMContentLoaded', function () {
-    /**
-     * Password Visibility Toggle Logic
-     * Enables toggling password input between obscured dots and plain text.
-     */
-    const togglePassword = document.getElementById('toggle-password');
-    const passwordInput = document.getElementById('password');
+    document.querySelectorAll('input[type="password"]').forEach(function (passwordInput) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'password-toggle-wrapper';
+        passwordInput.parentNode.insertBefore(wrapper, passwordInput);
+        wrapper.appendChild(passwordInput);
 
-    if (togglePassword && passwordInput) {
-        togglePassword.addEventListener('click', function () {
-            // Toggle input type attribute
-            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-            passwordInput.setAttribute('type', type);
-            
-            // Toggle eye icon class & aria-label
-            const icon = this.querySelector('i');
-            if (type === 'text') {
-                if (icon) {
-                    icon.classList.remove('bi-eye');
-                    icon.classList.add('bi-eye-slash');
-                }
-                this.setAttribute('aria-label', 'Hide password');
-            } else {
-                if (icon) {
-                    icon.classList.remove('bi-eye-slash');
-                    icon.classList.add('bi-eye');
-                }
-                this.setAttribute('aria-label', 'Show password');
-            }
+        const toggleButton = document.createElement('button');
+        toggleButton.className = 'password-toggle-button';
+        toggleButton.type = 'button';
+        toggleButton.setAttribute('aria-label', 'Mostrar senha');
+        toggleButton.setAttribute('aria-pressed', 'false');
+
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-eye';
+        icon.setAttribute('aria-hidden', 'true');
+        toggleButton.appendChild(icon);
+        wrapper.appendChild(toggleButton);
+
+        toggleButton.addEventListener('click', function () {
+            const showPassword = passwordInput.type === 'password';
+            passwordInput.type = showPassword ? 'text' : 'password';
+            toggleButton.setAttribute(
+                'aria-label',
+                showPassword ? 'Ocultar senha' : 'Mostrar senha'
+            );
+            toggleButton.setAttribute('aria-pressed', String(showPassword));
+            icon.classList.toggle('bi-eye', !showPassword);
+            icon.classList.toggle('bi-eye-slash', showPassword);
         });
-    }
+    });
 
     /**
      * Client-Side Form Validation Logic
