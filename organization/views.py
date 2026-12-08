@@ -10,8 +10,14 @@ from .models import Sector
 
 @app_admin_required
 def sector_list(request):
-    sectors = Sector.objects.all()
+    sectors = Sector.objects.order_by("name")
     return render(request, "organization/sector_list.html", {"sectors": sectors})
+
+
+@app_admin_required
+def sector_detail(request, pk):
+    sector = get_object_or_404(Sector, pk=pk)
+    return render(request, "organization/sector_detail.html", {"sector": sector})
 
 
 @app_admin_required

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-header">
     <div><h1 class="page-title">Perguntas frequentes</h1><p class="page-subtitle">Consulte respostas para dúvidas comuns.</p></div>
-    <a class="btn btn-primary" href="{% url 'faq:create' %}"><i class="bi bi-plus-lg me-2"></i>Nova pergunta</a>
+    {% if can_manage_faq %}<a class="btn btn-primary" href="{% url 'faq:create' %}"><i class="bi bi-plus-lg me-2"></i>Nova pergunta</a>{% endif %}
 </div>
 <div class="row g-3">
     {% for faq in faqs %}
@@ -11,13 +11,15 @@
         <article class="card">
             <div class="card-body d-flex flex-column flex-md-row justify-content-between gap-3">
                 <div>
-                    <h2 class="h5 mb-2">{{ faq.question }}</h2>
+                    <h2 class="h5 mb-2"><a class="text-decoration-none" href="{% url 'faq:detail' faq.pk %}">{{ faq.question }}</a></h2>
                     <p class="mb-0 text-body-secondary" style="white-space: pre-line">{{ faq.answer }}</p>
                 </div>
+                {% if can_manage_faq %}
                 <div class="d-flex gap-2 align-self-md-start flex-shrink-0">
                     <a class="btn btn-sm btn-outline-primary" href="{% url 'faq:update' faq.pk %}" aria-label="Editar pergunta"><i class="bi bi-pencil"></i> Editar</a>
                     <a class="btn btn-sm btn-outline-danger" href="{% url 'faq:delete' faq.pk %}" aria-label="Excluir pergunta"><i class="bi bi-trash"></i> Excluir</a>
                 </div>
+                {% endif %}
             </div>
         </article>
     </div>

@@ -30,16 +30,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!sourceColumn || !targetColumn) return;
 
         feedback.classList.add('d-none');
+        // A mudança por arraste não altera o select como uma mudança manual.
+        // Campos desabilitados são omitidos do FormData.
+        select.value = String(targetStatusId);
+        const requestBody = new URLSearchParams(new FormData(form));
         card.classList.add('is-saving');
         select.disabled = true;
-        // A mudança por arraste não altera o select como uma mudança manual.
-        // Atualize o campo antes de criar o FormData para enviar o status de destino.
-        select.value = String(targetStatusId);
 
         try {
             const response = await fetch(form.action, {
                 method: 'POST',
-                body: new URLSearchParams(new FormData(form)),
+                body: requestBody,
                 headers: {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',

@@ -1,6 +1,8 @@
 services:
   web:
+    image: helpdesk-web:local
     build: .
+    pull_policy: build
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/app
@@ -9,12 +11,18 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
     image: postgres:16
     env_file:
       - .env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

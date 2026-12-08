@@ -4,12 +4,19 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from accounts.models import UserProfile
+
 from .models import FAQ
 
 
 class FAQCRUDTests(TestCase):
 	def setUp(self):
 		self.user = get_user_model().objects.create_user(username='faq-user', password='test-password')
+		UserProfile.objects.create(user=self.user, role=UserProfile.Role.ADMIN)
+		self.common_user = get_user_model().objects.create_user(
+			username='faq-reader',
+			password='test-password',
+		)
 		self.faq = FAQ.objects.create(question='Como abrir um chamado?', answer='Acesse a página de chamados.')
 
 	def test_anonymous_user_is_redirected_to_login(self):
@@ -57,3 +64,9 @@ class FAQCRUDTests(TestCase):
 
 		self.assertRedirects(response, reverse('faq:list'))
 		self.assertFalse(FAQ.objects.filter(pk=self.faq.pk).exists())
+
+	def test_common_users_can_read_but_not_manage_faq(self):
+		self.client.force_login(self.common_user)
+
+		self.assertEqual(self.client.get(reverse('faq:detail', args=[self.faq.pk])).status_code, 200)
+		self.assertEqual(self.client.get(reverse('faq:create')).status_code, 403)

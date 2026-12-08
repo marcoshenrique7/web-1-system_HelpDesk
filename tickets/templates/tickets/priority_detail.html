@@ -1,0 +1,14 @@
+{% extends 'tickets/base.html' %}
+{% block title %}{{ priority.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><p class="page-subtitle mb-1">Detalhes da prioridade</p><h1 class="page-title">{{ priority.name }}</h1></div>
+    <a class="btn btn-primary" href="{% url 'tickets:priority-update' priority.pk %}"><i class="bi bi-pencil me-1"></i>Editar</a>
+</div>
+<div class="card"><div class="card-body p-4">
+    <p><strong>Nível:</strong> {{ priority.level }}</p>
+    <p><strong>Cor:</strong> <span class="badge text-bg-{{ priority.color }}">{{ priority.color }}</span></p>
+    <p class="mb-0"><strong>Chamados nesta prioridade:</strong> {{ ticket_count }}</p>
+</div></div>
+<a class="btn btn-link px-0 mt-3" href="{% url 'tickets:priorities' %}"><i class="bi bi-arrow-left me-1"></i>Voltar às prioridades</a>
+{% endblock %}

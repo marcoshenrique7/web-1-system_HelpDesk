@@ -7,9 +7,7 @@ Examples:
 Function views
     1. Add an import:  from my_app import views
     2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
+All application views in this project use function-based views.
 Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
@@ -17,11 +15,9 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from accounts.forms import EmailAuthenticationForm
-from accounts.views import dashboard
+from accounts.views import dashboard, login_view, logout_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -30,12 +26,8 @@ urlpatterns = [
     path('', dashboard, name='dashboard'),
     path('chamados/', include('tickets.urls')),
     path('faq/', include('faq.urls')),
-    path('login/', auth_views.LoginView.as_view(
-        template_name='registration/login.html',
-        authentication_form=EmailAuthenticationForm,
-        redirect_authenticated_user=True,
-    ), name='login'),
-    path('logout/', auth_views.LogoutView.as_view(next_page='accounts:login'), name='logout'),
+    path('login/', login_view, name='login'),
+    path('logout/', logout_view, name='logout'),
 ]
 
 if settings.DEBUG:

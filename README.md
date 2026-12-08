@@ -1,154 +1,146 @@
+# HelpDesk
 
-# HelpDesk — Sistema de Gerenciamento de Chamados
+Sistema web para abertura, encaminhamento e acompanhamento de chamados entre setores de uma organização. Desenvolvido como trabalho final da disciplina Laboratório de Programação Web I (LPW I).
 
-Sistema web para gerenciamento e acompanhamento de chamados entre setores de uma empresa, desenvolvido como trabalho final da disciplina de Laboratório de Programação Web I.
+## Tecnologias
 
-O objetivo do sistema é centralizar as solicitações internas, facilitando a comunicação entre os setores, a distribuição de tarefas e o acompanhamento da resolução dos chamados.
+- Python 3.12 e Django 6.1
+- PostgreSQL 16
+- Docker e Docker Compose
+- Bootstrap, HTML, CSS e JavaScript
+
+## Executar pela primeira vez com Docker
+
+### Pré-requisitos
+
+- Git
+- Docker Desktop instalado e em execução (inclui Docker Compose)
+
+Não é necessário instalar Python nem PostgreSQL na máquina para seguir este tutorial.
+
+### 1. Baixar o projeto
+
+No PowerShell, clone o repositório e entre na pasta:
+
+```powershell
+git clone https://github.com/marcoshenrique7/web-1-system_HelpDesk.git
+Set-Location web-1-system_HelpDesk
+```
+
+Se o projeto já estiver clonado, abra o PowerShell na pasta do projeto.
+
+### 2. Criar e configurar o arquivo `.env`
+
+Crie sua configuração local a partir do exemplo:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+No arquivo, substitua `SECRET_KEY` e `POSTGRES_PASSWORD` por valores próprios. Mantenha `DEBUG=True` para a execução local e `DB_HOST=db` para a conexão entre os serviços do Compose. Salve e feche o arquivo antes de continuar. O `.env` é ignorado pelo Git e não deve ser enviado ao repositório.
+
+O exemplo já informa as demais variáveis necessárias (`POSTGRES_DB`, `POSTGRES_USER`, `DB_PORT` e `ALLOWED_HOSTS`).
+
+### 3. Construir e iniciar a aplicação e o banco
+
+```powershell
+docker compose up -d
+```
+
+O Compose constrói a imagem da aplicação ao iniciar e instala as dependências de `requirements.txt` durante esse processo. Se as dependências não mudaram, o Docker reaproveita o cache do build. Na primeira execução, ele também baixa a imagem do PostgreSQL. O serviço web só inicia depois que o banco informar que está pronto. Confira o estado dos serviços:
+
+```powershell
+docker compose ps
+```
+
+Aguarde o banco ficar `healthy` e o serviço `web` ficar ativo.
+
+### 4. Aplicar as migrações
+
+O Compose **não aplica as migrações automaticamente**. Execute este comando na primeira inicialização e sempre que uma nova migração for adicionada ao projeto:
+
+```powershell
+docker compose exec web python manage.py migrate
+```
+
+As migrações criam as tabelas e cadastram os status e níveis de prioridade iniciais.
+
+### 5. Criar o usuário administrador
+
+```powershell
+docker compose exec web python manage.py createsuperuser
+```
+
+Siga as instruções no terminal para informar e-mail/nome de usuário e senha. Essa conta terá acesso administrativo ao HelpDesk.
+
+### 6. Acessar e preparar o sistema
+
+Abra [http://localhost:8000](http://localhost:8000) e entre com o administrador criado. Para começar a usar os chamados:
+
+1. Cadastre um ou mais setores na área **Setores**.
+2. Cadastre os usuários que usarão o sistema e associe cada um aos setores correspondentes.
+3. Crie e acompanhe chamados. Os status e prioridades padrão já foram inseridos pelas migrações.
+
+### Comandos úteis
+
+Ver os registros da aplicação:
+
+```powershell
+docker compose logs -f web
+```
+
+Parar os serviços sem apagar os dados do banco:
+
+```powershell
+docker compose down
+```
+
+Iniciar novamente depois de parar:
+
+```powershell
+docker compose up -d
+```
+
+Forçar uma reconstrução manual da imagem:
+
+```powershell
+docker compose up --build -d
+```
+
+O serviço `web` está configurado com `pull_policy: build`, então o comando simples `docker compose up -d` também verifica e reconstrói a imagem usando o cache do Docker.
+
+O banco fica no volume Docker `postgres_data`, que é preservado por `docker compose down`. **Não use `docker compose down -v`** se quiser manter os dados: a opção `-v` remove o volume e apaga o banco local. Anexos e fotos enviados são arquivos locais na pasta `media/` do projeto; faça cópia dessa pasta se precisar preservá-los fora da máquina.
 
 ## Funcionalidades
 
-O sistema contará com as seguintes funcionalidades:
-
-- **Gerenciamento de usuários:** cadastro, consulta, edição e exclusão de usuários, com associação aos respectivos setores.
-- **Gerenciamento de setores:** cadastro e organização dos setores da empresa.
-- **Gerenciamento de chamados:** abertura, edição, consulta, cancelamento e acompanhamento em lista ou quadro Kanban, com movimentação entre status.
-- **Atribuição de chamados:** direcionamento de chamados para um ou mais setores responsáveis.
-- **Gerenciamento de prioridades:** classificação dos chamados em baixa, média, alta e crítica.
-- **Gerenciamento de status:** acompanhamento dos chamados conforme suas etapas de atendimento.
-- **Comentários e anexos:** comunicação entre solicitantes e responsáveis, com possibilidade de anexar arquivos e imagens.
-- **FAQ:** disponibilização de perguntas frequentes e suas respectivas respostas.
-
-## Regras de negócio
-
-- O administrador será responsável pelo cadastro e gerenciamento dos usuários.
-- Cada usuário estará associado a um setor da empresa.
-- Um usuário não poderá abrir chamados destinados ao próprio setor.
-- Um chamado poderá ser destinado a um ou mais setores.
-- Usuários dos setores responsáveis poderão assumir chamados disponíveis.
-- O solicitante poderá editar ou cancelar um chamado enquanto ele não tiver sido assumido.
-- Os chamados possuirão os seguintes status: Aberto, Em andamento, Concluído e Cancelado.
-- As prioridades serão classificadas em Baixa, Média, Alta e Crítica.
-- A prioridade poderá aumentar automaticamente quando o prazo definido para o chamado for ultrapassado.
-
-## Tecnologias utilizadas
-
-- **Python:** linguagem de programação.
-- **Django:** framework web utilizado no desenvolvimento.
-- **HTML, CSS e JavaScript:** tecnologias utilizadas na interface.
-- **Bootstrap:** framework CSS para construção de uma interface responsiva.
-- **SQLite/PostgreSQL:** banco de dados a ser definido.
-- **Git e GitHub:** controle de versão e colaboração.
+- Autenticação, edição de perfil (incluindo foto) e alteração de senha.
+- Cadastro, consulta, edição e ativação/desativação de usuários.
+- Cadastro, consulta, edição e ativação/desativação de setores, com associação de usuários a um ou mais setores.
+- Criação, consulta, edição, cancelamento e exclusão de chamados.
+- Listas filtráveis e quadro Kanban para acompanhar chamados.
+- Atribuição de chamados a responsáveis e encaminhamento entre setores.
+- Gerenciamento de status e prioridades, com detalhe dos registros.
+- Comentários, interações, anexos e histórico de encaminhamento no detalhe do chamado.
+- Dependências entre chamados, alertas de espera e reabertura dentro do prazo configurado.
+- Notificações dentro do sistema e verificação de prazos com possível aumento de prioridade ao acessar o painel, a lista, o Kanban ou o detalhe do chamado.
+- Painel administrativo com chamados por status, setor e responsável, além do tempo médio de conclusão.
+- FAQ com consulta e gerenciamento administrativo.
 
 ## Estrutura do projeto
 
-O projeto está organizado em quatro aplicativos Django, separados conforme suas responsabilidades:
-
-| Aplicativo | Responsabilidade |
+| Aplicativo ou diretório | Responsabilidade |
 |---|---|
-| `accounts` | Gerenciamento de usuários e autenticação. |
-| `organization` | Gerenciamento dos setores da empresa. |
-| `tickets` | Gerenciamento de chamados, status, prioridades, comentários e anexos. |
-| `faq` | Gerenciamento das perguntas frequentes. |
+| `accounts` | Autenticação, usuários e perfis. |
+| `organization` | Setores e vínculos organizacionais. |
+| `tickets` | Chamados, fluxo, status, prioridades, notificações e registros relacionados. |
+| `faq` | Perguntas frequentes. |
+| `config` | Configurações e rotas principais do Django. |
+| `artefacts/docs` | Enunciado da disciplina e requisitos atualizados do sistema. |
+| `artefacts/diagrams` | Diagramas do projeto. |
 
-O diretório `config` contém as configurações gerais do projeto Django, incluindo configurações, rotas principais e inicialização da aplicação.
+## Documentação e escopo
 
-## Requisitos para execução
+O [documento de requisitos](artefacts/docs/RF%20e%20RNF.pdf) descreve os recursos implementados no código. O [enunciado da disciplina](artefacts/docs/Enunciado%20do%20Trabalho%20Final%20-%20LPW%20I%20(ADS).pdf) permanece como referência original da atividade.
 
-- Python instalado.
-- Django.
-- Git.
-
-## Instalação e execução
-
-**1. Clonar o repositório**
-
-```bash
-git clone URL_DO_REPOSITORIO
-```
-
-**2. Acessar a pasta do projeto**
-
-```bash
-cd web-1-system_HelpDesk
-```
-
-**3. Criar o ambiente virtual**
-
-```bash
-python -m venv .venv
-```
-
-**4. Ativar o ambiente virtual**
-
-Windows (PowerShell):
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-**5. Instalar as dependências**
-
-```bash
-pip install -r requirements.txt
-```
-
-**6. Executar as migrações do banco de dados**
-
-```bash
-python manage.py migrate
-```
-
-**7. Criar o administrador inicial**
-
-```bash
-python manage.py createsuperuser
-```
-
-**8. Iniciar o servidor de desenvolvimento**
-
-```bash
-python manage.py runserver
-```
-
-Após iniciar o servidor, acesse:
-
-http://127.0.0.1:8000/
-
-## Perfis e gerenciamento
-
-O superusuário inicial, criado com `createsuperuser`, entra na interface do HelpDesk
-e pode criar administradores do aplicativo. O perfil **Administrador** gerencia
-usuários e setores pela interface do app (`/accounts/users/` e
-`/organization/sectors/`); apenas o superusuário pode promover outra conta a
-administrador. Esse perfil não recebe privilégios de superusuário nem precisa usar o
-Django Admin. Cada usuário criado deve estar associado a pelo menos um setor.
-
-O perfil **Usuário comum** pode entrar em `/accounts/login/`, editar os próprios dados
-e alterar a própria senha, mas não pode gerenciar usuários ou setores. As operações de
-chamados descritas nos requisitos pertencem ao módulo `tickets`, que ainda está em
-desenvolvimento e deverá aplicar suas próprias regras por usuário e setor.
-
-## Documentação
-
-Os requisitos funcionais e não funcionais do sistema estão disponíveis no diretório `artefacts/`.
-
-- `artefacts/RF e RNF.pdf` — Documento de requisitos funcionais e não funcionais.
-
-## Equipe
-
-Projeto desenvolvido em equipe por três integrantes, como atividade avaliativa da disciplina de Laboratório de Programação Web I (LPW I).
-
-Pedro Luiz Porto Araújo 
-
-Marcos Henrique Brito Souza
-
-Thaylon Brenner Silva Guimarães 
-
-
-**Status do projeto:** Em desenvolvimento.
+A configuração Docker usa o servidor de desenvolvimento do Django (`runserver`) e `DEBUG=True`; ela serve para demonstração e desenvolvimento local, não para implantação em produção.

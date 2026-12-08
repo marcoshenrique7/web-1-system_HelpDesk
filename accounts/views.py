@@ -1,18 +1,77 @@
 from django.contrib import messages
+from django.contrib.auth import (
+    authenticate,
+    login as auth_login,
+    logout as auth_logout,
+    update_session_auth_hash,
+)
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
-from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render, resolve_url
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .decorators import app_admin_required, has_app_admin_access
-from .forms import AccountProfileForm, UserForm
+from .forms import (
+    AccountProfileForm,
+    EmailAuthenticationForm,
+    StyledPasswordChangeForm,
+    UserForm,
+)
 from .models import UserProfile
 
 User = get_user_model()
 
+from organization.models import Sector
 from tickets.models import Ticket, TicketStatus
+from tickets.services import average_resolution_hours, escalate_overdue_tickets
+
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect(resolve_url(settings.LOGIN_REDIRECT_URL))
+
+    form = EmailAuthenticationForm(
+        request,
+        data=request.POST if request.method == 'POST' else None,
+    )
+    next_url = request.POST.get('next') or request.GET.get('next', '')
+    if request.method == 'POST' and form.is_valid():
+        auth_login(request, form.get_user())
+        if url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect(resolve_url(settings.LOGIN_REDIRECT_URL))
+    return render(request, 'registration/login.html', {
+        'form': form,
+        'next': next_url,
+    })
+
+
+@require_POST
+def logout_view(request):
+    auth_logout(request)
+    return redirect('accounts:login')
+
+
+@login_required
+def password_change_view(request):
+    form = StyledPasswordChangeForm(
+        request.user,
+        request.POST if request.method == 'POST' else None,
+    )
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, 'Sua senha foi alterada com sucesso.')
+        return redirect('accounts:profile')
+    return render(request, 'accounts/password_change.html', {'form': form})
 
 
 def _role_label(user, profile):
@@ -25,6 +84,7 @@ def _role_label(user, profile):
 
 @login_required
 def dashboard(request):
+    escalate_overdue_tickets()
     tickets = Ticket.objects.all()
     if not has_app_admin_access(request.user):
         sector_ids = UserProfile.objects.filter(
@@ -38,6 +98,37 @@ def dashboard(request):
     recent_tickets = tickets.select_related(
         'status', 'priority', 'requester', 'assignee'
     ).order_by('-created_at')[:6]
+    can_manage = has_app_admin_access(request.user)
+    if can_manage:
+        status_reports = TicketStatus.objects.annotate(
+            ticket_count=Count(
+                'tickets',
+                filter=Q(tickets__in=tickets),
+                distinct=True,
+            )
+        ).order_by('order', 'name')
+        sector_reports = Sector.objects.annotate(
+            ticket_count=Count(
+                'ticket',
+                filter=Q(ticket__in=tickets),
+                distinct=True,
+            )
+        ).order_by('name')
+        assignment_reports = User.objects.filter(
+            assigned_tickets__in=tickets,
+        ).annotate(
+            assigned_ticket_count=Count(
+                'assigned_tickets',
+                filter=Q(assigned_tickets__in=tickets),
+                distinct=True,
+            )
+        ).order_by('-assigned_ticket_count', 'username')
+        average_hours = average_resolution_hours(tickets)
+    else:
+        status_reports = ()
+        sector_reports = ()
+        assignment_reports = ()
+        average_hours = None
     context = {
         'total_tickets': tickets.count(),
         'open_tickets': tickets.exclude(status__is_final=True).count(),
@@ -45,6 +136,11 @@ def dashboard(request):
         'unassigned_tickets': tickets.filter(assignee__isnull=True).count(),
         'recent_tickets': recent_tickets,
         'ticket_statuses': TicketStatus.objects.all(),
+        'can_view_ticket_reports': can_manage,
+        'status_reports': status_reports,
+        'sector_reports': sector_reports,
+        'assignment_reports': assignment_reports,
+        'average_resolution_hours': average_hours,
     }
     return render(request, "index.html", context)
 
@@ -154,6 +250,7 @@ def user_toggle_status(request, pk):
 def account_profile(request):
     form = AccountProfileForm(
         request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
         instance=request.user,
     )
     if request.method == "POST" and form.is_valid():

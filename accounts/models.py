@@ -10,6 +10,7 @@ class UserProfile(models.Model):
         COMMON = "user", "Usuário comum"
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
+    image = models.ImageField('foto de perfil', upload_to='profile_photos/', blank=True)
     sectors = models.ManyToManyField(
         Sector,
         blank=True,

@@ -189,6 +189,13 @@ class UserForm(forms.ModelForm):
 
 
 class AccountProfileForm(forms.ModelForm):
+    image = forms.ImageField(
+        label="Foto de perfil",
+        required=False,
+        widget=forms.ClearableFileInput(
+            attrs={"class": "form-control", "accept": "image/*", "id": "profile-image-input"}
+        ),
+    )
     email = forms.EmailField(
         label="E-mail",
         widget=forms.EmailInput(attrs={"class": "form-control"}),
@@ -218,4 +225,9 @@ class AccountProfileForm(forms.ModelForm):
         user.username = self.cleaned_data["email"]
         if commit:
             user.save()
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            image = self.cleaned_data.get("image")
+            if image:
+                profile.image = image
+                profile.save(update_fields=["image"])
         return user

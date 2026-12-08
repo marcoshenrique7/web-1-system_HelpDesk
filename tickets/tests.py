@@ -1,11 +1,24 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import UserProfile
 from organization.models import Sector
 
-from .models import Priority, Ticket, TicketInteraction, TicketStatus
+from .forms import TicketDependencyForm
+from .models import (
+    Priority,
+    Ticket,
+    TicketDependency,
+    TicketInteraction,
+    TicketNotification,
+    TicketStatus,
+    TicketWorkflowSettings,
+)
+from .services import escalate_overdue_tickets, transition_ticket
 
 User = get_user_model()
 
@@ -80,6 +93,34 @@ class TicketAccessTests(TestCase):
                 reverse("tickets:detail", kwargs={"pk": self.private_ticket.pk})
             ).status_code,
             404,
+        )
+
+    def test_dashboard_search_submits_to_ticket_list(self):
+        self.client.force_login(self.common_user)
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(
+            response,
+            f'<form class="navbar-search-wrapper" method="get" action="{reverse("tickets:list")}">',
+        )
+        self.assertContains(
+            response,
+            'id="main-search" name="q" aria-label="Buscar chamados"',
+        )
+
+    def test_ticket_list_search_matches_ticket_title_case_insensitively(self):
+        self.client.force_login(self.common_user)
+
+        response = self.client.get(
+            reverse("tickets:list"),
+            {"q": "CHAMADO DO SETOR"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {ticket.title for ticket in response.context["tickets"]},
+            {"Chamado do setor"},
         )
 
     def test_app_admin_sees_all_tickets_and_common_user_cannot_manage_statuses(self):
@@ -178,6 +219,44 @@ class TicketAccessTests(TestCase):
         self.sector_ticket.refresh_from_db()
         self.assertEqual(self.sector_ticket.status, self.status)
 
+    def test_requester_cannot_change_status_after_ticket_is_assigned(self):
+        next_status, _ = TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.outsider)
+
+        response = self.client.post(
+            reverse(
+                "tickets:status-change",
+                kwargs={"pk": self.assigned_ticket.pk},
+            ),
+            {"status": next_status.pk},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assigned_ticket.refresh_from_db()
+        self.assertEqual(self.assigned_ticket.status, self.status)
+
+    def test_requester_cannot_open_ticket_for_their_own_sector(self):
+        self.client.force_login(self.common_user)
+
+        response = self.client.post(
+            reverse("tickets:create"),
+            {
+                "title": "Chamado do próprio setor",
+                "description": "Teste",
+                "priority": self.priority.pk,
+                "sectors": [self.support.pk],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Ticket.objects.filter(title="Chamado do próprio setor").exists()
+        )
+        self.assertContains(response, "próprio setor")
+
     def test_assignee_can_move_their_ticket(self):
         next_status, _ = TicketStatus.objects.get_or_create(
             name="Em andamento",
@@ -193,3 +272,156 @@ class TicketAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assigned_ticket.refresh_from_db()
         self.assertEqual(self.assigned_ticket.status, next_status)
+
+    def test_overdue_ticket_priority_escalates_only_once(self):
+        low = Priority.objects.create(name="Escala Baixa", level=1)
+        medium = Priority.objects.create(name="Escala Média", level=2)
+        Priority.objects.create(name="Escala Alta", level=3)
+        self.own_ticket.priority = low
+        self.own_ticket.deadline = timezone.now() - timedelta(hours=1)
+        self.own_ticket.save(update_fields=["priority", "deadline"])
+
+        escalate_overdue_tickets()
+        escalate_overdue_tickets()
+
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.priority, medium)
+        self.assertIsNotNone(self.own_ticket.priority_escalated_at)
+        self.assertEqual(
+            TicketNotification.objects.filter(
+                ticket=self.own_ticket,
+                user=self.common_user,
+            ).count(),
+            1,
+        )
+
+    def test_final_status_is_blocked_until_dependencies_are_complete(self):
+        completed, _ = TicketStatus.objects.get_or_create(
+            name="Concluído",
+            defaults={"order": 3, "is_final": True},
+        )
+        TicketDependency.objects.create(
+            ticket=self.own_ticket,
+            depends_on=self.sector_ticket,
+        )
+
+        _, error = transition_ticket(
+            self.own_ticket,
+            completed,
+            self.common_user,
+            "durante o teste",
+        )
+
+        self.assertIsNotNone(error)
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, self.status)
+
+    def test_dependency_form_rejects_a_cycle(self):
+        TicketDependency.objects.create(
+            ticket=self.sector_ticket,
+            depends_on=self.own_ticket,
+        )
+
+        form = TicketDependencyForm(
+            {"depends_on": self.sector_ticket.pk},
+            ticket=self.own_ticket,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("ciclo", str(form.errors).lower())
+
+    def test_admin_status_change_notifies_requester(self):
+        next_status, _ = TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.admin_user)
+
+        response = self.client.post(
+            reverse("tickets:status-change", kwargs={"pk": self.own_ticket.pk}),
+            {"status": next_status.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            TicketNotification.objects.filter(
+                ticket=self.own_ticket,
+                user=self.common_user,
+                read_at__isnull=True,
+            ).exists()
+        )
+
+    def test_ticket_filters_apply_queue_and_status(self):
+        self.client.force_login(self.common_user)
+
+        response = self.client.get(
+            reverse("tickets:list"),
+            {"queue": "waiting", "status": self.status.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {ticket.pk for ticket in response.context["tickets"]},
+            {self.own_ticket.pk, self.sector_ticket.pk},
+        )
+
+    def test_admin_can_update_workflow_settings(self):
+        self.client.force_login(self.admin_user)
+        url = reverse("tickets:workflow-settings")
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Configurações do fluxo de chamados")
+
+        response = self.client.post(
+            url,
+            {
+                "wait_warning_hours": 12,
+                "wait_critical_hours": 36,
+                "reopen_window_days": 10,
+            },
+        )
+
+        self.assertRedirects(response, url)
+        settings = TicketWorkflowSettings.objects.get(pk=1)
+        self.assertEqual(settings.wait_warning_hours, 12)
+        self.assertEqual(settings.wait_critical_hours, 36)
+        self.assertEqual(settings.reopen_window_days, 10)
+
+    def test_dashboard_calculates_admin_resolution_report(self):
+        self.own_ticket.completed_at = timezone.now()
+        self.own_ticket.save(update_fields=["completed_at"])
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_view_ticket_reports"])
+        self.assertIsNotNone(response.context["average_resolution_hours"])
+        self.assertContains(response, "Chamados por setor")
+
+    def test_notification_can_be_marked_as_read(self):
+        notification = TicketNotification.objects.create(
+            user=self.common_user,
+            ticket=self.own_ticket,
+            message="O chamado foi atualizado.",
+        )
+        self.client.force_login(self.common_user)
+
+        response = self.client.post(
+            reverse("tickets:notification-read", kwargs={"pk": notification.pk})
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("tickets:detail", kwargs={"pk": self.own_ticket.pk}),
+        )
+        notification.refresh_from_db()
+        self.assertIsNotNone(notification.read_at)
+
+    def test_workflow_settings_are_admin_only(self):
+        self.client.force_login(self.common_user)
+
+        response = self.client.get(reverse("tickets:workflow-settings"))
+
+        self.assertEqual(response.status_code, 403)
