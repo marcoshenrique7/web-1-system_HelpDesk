@@ -1,11 +1,14 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
 
 from accounts.decorators import app_admin_required, has_app_admin_access
 from accounts.models import UserProfile
@@ -34,6 +37,27 @@ def _tickets_visible_to(user):
     ).distinct()
 
 
+def _filtered_tickets(user, params):
+    queryset = _tickets_visible_to(user).select_related(
+        'requester', 'assignee', 'priority', 'status'
+    ).prefetch_related('sectors')
+    query = params.get('q', '').strip()
+    status = params.get('status', '')
+    priority = params.get('priority', '')
+
+    if query:
+        queryset = queryset.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(requester__username__icontains=query)
+        )
+    if status:
+        queryset = queryset.filter(status_id=status)
+    if priority:
+        queryset = queryset.filter(priority_id=priority)
+    return queryset
+
+
 class VisibleTicketRelatedMixin:
     def get_queryset(self):
         return super().get_queryset().filter(
@@ -48,30 +72,82 @@ class TicketListView(LoginRequiredMixin, ListView):
     paginate_by = 10
 
     def get_queryset(self):
-        queryset = _tickets_visible_to(self.request.user).select_related(
-            'requester', 'assignee', 'priority', 'status'
-        ).prefetch_related('sectors')
-        query = self.request.GET.get('q', '').strip()
-        status = self.request.GET.get('status', '')
-        priority = self.request.GET.get('priority', '')
-
-        if query:
-            queryset = queryset.filter(
-                Q(title__icontains=query)
-                | Q(description__icontains=query)
-                | Q(requester__username__icontains=query)
-            )
-        if status:
-            queryset = queryset.filter(status_id=status)
-        if priority:
-            queryset = queryset.filter(priority_id=priority)
-        return queryset
+        return _filtered_tickets(self.request.user, self.request.GET)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['status_choices'] = TicketStatus.objects.all()
         context['priority_choices'] = Priority.objects.all()
         return context
+
+
+class TicketKanbanView(LoginRequiredMixin, TemplateView):
+    template_name = 'tickets/ticket_kanban.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        statuses = list(TicketStatus.objects.all())
+        tickets_by_status = {status.pk: [] for status in statuses}
+
+        for ticket in _filtered_tickets(self.request.user, self.request.GET):
+            tickets_by_status[ticket.status_id].append(ticket)
+
+        context['board_columns'] = [
+            {
+                'status': status,
+                'tickets': tickets_by_status[status.pk],
+                'count': len(tickets_by_status[status.pk]),
+            }
+            for status in statuses
+        ]
+        context['status_choices'] = statuses
+        context['priority_choices'] = Priority.objects.all()
+        context['can_manage_ticket_status'] = has_app_admin_access(self.request.user)
+        return context
+
+
+@login_required
+@require_POST
+def TicketStatusChangeView(request, pk):
+    ticket = get_object_or_404(_tickets_visible_to(request.user), pk=pk)
+    if (
+        ticket.requester_id != request.user.pk
+        and ticket.assignee_id != request.user.pk
+        and not has_app_admin_access(request.user)
+    ):
+        raise PermissionDenied(
+            'Somente o solicitante, o responsável ou um administrador pode alterar o status.'
+        )
+
+    try:
+        target_status = TicketStatus.objects.get(pk=request.POST.get('status'))
+    except (TicketStatus.DoesNotExist, TypeError, ValueError):
+        return JsonResponse(
+            {'ok': False, 'error': 'Selecione um status válido.'},
+            status=400,
+        )
+
+    with transaction.atomic():
+        ticket = Ticket.objects.select_for_update().select_related('status').get(pk=ticket.pk)
+        previous_status = ticket.status
+        if previous_status.pk != target_status.pk:
+            ticket.status = target_status
+            ticket.save(update_fields=['status', 'updated_at'])
+            TicketInteraction.objects.create(
+                ticket=ticket,
+                author=request.user,
+                interaction_type=TicketInteraction.InteractionType.STATUS,
+                description=(
+                    f'Status alterado de "{previous_status.name}" '
+                    f'para "{target_status.name}" no quadro Kanban.'
+                ),
+            )
+
+    return JsonResponse({
+        'ok': True,
+        'status_id': target_status.pk,
+        'status_name': target_status.name,
+    })
 
 
 class TicketDetailView(LoginRequiredMixin, DetailView):

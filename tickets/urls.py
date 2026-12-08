@@ -21,9 +21,11 @@ from .views import (
     TicketInteractionCreateView,
     TicketInteractionDeleteView,
     TicketInteractionUpdateView,
+    TicketKanbanView,
     TicketListView,
     TicketSectorRemoveView,
     TicketSectorUpdateView,
+    TicketStatusChangeView,
     TicketUpdateView,
     TicketAssumeView,
     TicketRoutingView,
@@ -33,6 +35,7 @@ app_name = 'tickets'
 
 urlpatterns = [
     path('', TicketListView.as_view(), name='list'),
+    path('quadro/', TicketKanbanView.as_view(), name='kanban'),
     path('novo/', TicketCreateView.as_view(), name='create'),
     path('prioridades/', PriorityListView.as_view(), name='priorities'),
     path('prioridades/nova/', PriorityCreateView.as_view(), name='priority-create'),
@@ -54,6 +57,7 @@ urlpatterns = [
     path('status/nova/', StatusCreateView.as_view(), name='status-create'),
     path('status/<int:pk>/editar/', StatusUpdateView.as_view(), name='status-update'),
     path('status/<int:pk>/excluir/', StatusDeleteView.as_view(), name='status-delete'),
+    path('<int:pk>/status/', TicketStatusChangeView, name='status-change'),
     path('<int:pk>/setores/', TicketSectorUpdateView.as_view(), name='ticket-sectors'),
     path('<int:pk>/setores/<int:sector_id>/remover/', TicketSectorRemoveView, name='ticket-sector-remove'),
     path('<int:pk>/assumir/', TicketAssumeView, name='ticket-assume'),

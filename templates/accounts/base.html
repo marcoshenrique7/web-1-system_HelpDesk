@@ -7,27 +7,37 @@
   <title>{% block title %}Usuários{% endblock %} | HelpDesk</title>
   <link rel="stylesheet" href="{% static 'spark-admin/libs/bootstrap/css/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'spark-admin/libs/bootstrap-icons/bootstrap-icons.css' %}">
+  <link rel="stylesheet" href="{% static 'spark-admin/css/main.css' %}">
 </head>
-<body class="bg-light">
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container">
-      <a class="navbar-brand" href="{% url 'dashboard' %}">HelpDesk</a>
-      <div class="navbar-nav me-auto">
-        <a class="nav-link" href="{% url 'dashboard' %}">Painel</a>
-        <a class="nav-link" href="{% url 'accounts:profile' %}">Meu perfil</a>
+<body class="accounts-shell">
+  <header class="account-topbar">
+    <div class="account-topbar-inner">
+      <a class="account-brand" href="{% url 'dashboard' %}">
+        <span class="account-brand-icon"><i class="bi bi-headset"></i></span>
+        <span><strong>HelpDesk</strong><small>Central de atendimento</small></span>
+      </a>
+      <nav class="account-nav" aria-label="Navegação principal">
+        <a class="account-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-grid"></i>Painel</a>
+        <a class="account-nav-link {% if request.resolver_match.app_name == 'tickets' %}active{% endif %}" href="{% url 'tickets:list' %}"><i class="bi bi-ticket-detailed"></i>Chamados</a>
+        <a class="account-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i>Meu perfil</a>
         {% if can_manage_users %}
-        <a class="nav-link" href="{% url 'accounts:user-list' %}">Usuários</a>
-        <a class="nav-link" href="{% url 'organization:sector-list' %}">Setores</a>
+        <a class="account-nav-link {% if request.resolver_match.app_name == 'accounts' and request.resolver_match.url_name != 'profile' %}active{% endif %}" href="{% url 'accounts:user-list' %}"><i class="bi bi-people"></i>Usuários</a>
+        <a class="account-nav-link {% if request.resolver_match.app_name == 'organization' %}active{% endif %}" href="{% url 'organization:sector-list' %}"><i class="bi bi-diagram-3"></i>Setores</a>
         {% endif %}
-      </div>
-      <span class="navbar-text me-3">{{ request.user.get_full_name|default:request.user.email }}</span>
-      <form method="post" action="{% url 'accounts:logout' %}">
+      </nav>
+      <div class="account-topbar-actions">
+        <div class="account-user-pill" title="{{ request.user.email }}">
+          <span class="account-user-avatar"><i class="bi bi-person-fill"></i></span>
+          <span class="account-user-name">{{ request.user.get_full_name|default:request.user.email }}</span>
+        </div>
+      <form class="account-logout-form" method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
-        <button class="btn btn-outline-light btn-sm" type="submit">Sair</button>
+        <button class="account-logout-button" type="submit"><i class="bi bi-box-arrow-right"></i><span>Sair</span></button>
       </form>
+      </div>
     </div>
-  </nav>
-  <main class="container py-4">
+  </header>
+  <main class="accounts-main">
     {% if messages %}
       {% for message in messages %}
         <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}" role="alert">{{ message }}</div>

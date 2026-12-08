@@ -26,7 +26,7 @@
                     </a>
                 </li>
                 <li class="sidebar-menu-item">
-                    <a href="{% url 'tickets:list' %}" class="sidebar-menu-link {% if request.resolver_match.app_name == 'tickets' and request.resolver_match.url_name in 'list detail create update delete ticket-assume ticket-routing ticket-sectors ticket-sector-remove' %}active{% endif %}">
+                    <a href="{% url 'tickets:list' %}" class="sidebar-menu-link {% if request.resolver_match.app_name == 'tickets' and request.resolver_match.url_name in 'list kanban detail create update delete ticket-assume ticket-routing ticket-sectors ticket-sector-remove status-change' %}active{% endif %}">
                         <i class="bi bi-ticket-detailed-fill"></i><span>Chamados</span>
                     </a>
                 </li>

@@ -1,0 +1,119 @@
+{% extends 'tickets/base.html' %}
+{% load static %}
+{% block title %}Quadro Kanban{% endblock %}
+{% block content %}
+<div class="page-header kanban-page-header">
+    <div>
+        <p class="page-subtitle mb-1">Acompanhamento visual</p>
+        <h1 class="page-title">Chamados</h1>
+        <p class="page-subtitle">Arraste os cartões entre as colunas para atualizar o status.</p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group ticket-view-switch" role="group" aria-label="Visualização dos chamados">
+            <a class="btn btn-outline-primary" href="{% url 'tickets:list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"><i class="bi bi-list-ul me-1"></i>Lista</a>
+            <a class="btn btn-primary" href="{% url 'tickets:kanban' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" aria-current="page"><i class="bi bi-kanban me-1"></i>Quadro Kanban</a>
+        </div>
+        <a class="btn btn-primary" href="{% url 'tickets:create' %}"><i class="bi bi-plus-lg me-2"></i>Novo chamado</a>
+    </div>
+</div>
+
+<form class="card kanban-filter-card mb-4" method="get">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-6">
+                <label class="form-label" for="kanban-search">Buscar chamados</label>
+                <input class="form-control" id="kanban-search" type="search" name="q" value="{{ request.GET.q }}" placeholder="Título, descrição ou solicitante">
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <label class="form-label" for="kanban-priority">Prioridade</label>
+                <select class="form-select" id="kanban-priority" name="priority">
+                    <option value="">Todas as prioridades</option>
+                    {% for priority in priority_choices %}
+                    <option value="{{ priority.pk }}" {% if request.GET.priority == priority.pk|stringformat:'s' %}selected{% endif %}>{{ priority.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="kanban-status">Status</label>
+                <select class="form-select" id="kanban-status" name="status">
+                    <option value="">Todos</option>
+                    {% for status in status_choices %}
+                    <option value="{{ status.pk }}" {% if request.GET.status == status.pk|stringformat:'s' %}selected{% endif %}>{{ status.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 d-flex justify-content-end gap-2">
+                <a class="btn btn-outline-secondary" href="{% url 'tickets:kanban' %}">Limpar filtros</a>
+                <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Filtrar</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="alert alert-danger d-none" role="alert" data-kanban-feedback></div>
+<p class="visually-hidden" aria-live="polite" data-kanban-announcement></p>
+
+<div class="kanban-board" data-kanban-board>
+    {% for column in board_columns %}
+    <section class="kanban-column" data-kanban-column="{{ column.status.pk }}" aria-label="Status {{ column.status.name }}">
+        <header class="kanban-column-header">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="kanban-status-indicator" aria-hidden="true"></span>
+                <h2 class="kanban-column-title">{{ column.status.name }}</h2>
+                <span class="kanban-column-count" data-column-count>{{ column.count }}</span>
+            </div>
+        </header>
+        <div class="kanban-card-list" data-kanban-cards>
+            {% for ticket in column.tickets %}
+            <article
+                class="kanban-card"
+                data-kanban-card
+                data-ticket-id="{{ ticket.pk }}"
+                data-status-id="{{ ticket.status_id }}"
+                data-can-move="{% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}true{% else %}false{% endif %}"
+                aria-grabbed="false"
+            >
+                <div class="kanban-card-heading">
+                    <span class="kanban-ticket-number">#{{ ticket.pk }}</span>
+                    {% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}
+                    <span class="kanban-drag-handle" aria-hidden="true" title="Arraste para outra coluna"><i class="bi bi-grip-vertical"></i></span>
+                    {% endif %}
+                </div>
+                <a class="kanban-card-title" href="{{ ticket.get_absolute_url }}" draggable="false">{{ ticket.title }}</a>
+                <div class="kanban-card-badges">
+                    <span class="badge text-bg-{{ ticket.priority.color|default:'secondary' }}">{{ ticket.priority.name }}</span>
+                    {% if ticket.deadline %}<span class="kanban-deadline"><i class="bi bi-calendar3 me-1"></i>{{ ticket.deadline|date:"d/m/Y" }}</span>{% endif %}
+                </div>
+                <div class="kanban-card-footer">
+                    <span class="kanban-requester" title="Solicitante"><i class="bi bi-person me-1"></i>{{ ticket.requester.get_full_name|default:ticket.requester.username }}</span>
+                    {% if ticket.requester == user or ticket.assignee == user or can_manage_ticket_status %}
+                    <form class="kanban-status-form" method="post" action="{% url 'tickets:status-change' ticket.pk %}">
+                        {% csrf_token %}
+                        <label class="visually-hidden" for="ticket-status-{{ ticket.pk }}">Alterar status de {{ ticket.title }}</label>
+                        <select class="form-select form-select-sm" id="ticket-status-{{ ticket.pk }}" name="status" aria-label="Mover chamado #{{ ticket.pk }} para outro status">
+                            {% for status in status_choices %}
+                            <option value="{{ status.pk }}" {% if status.pk == ticket.status_id %}selected{% endif %}>{{ status.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+            <p class="kanban-empty-state" data-column-empty {% if column.count %}hidden{% endif %}>
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <span>Nenhum chamado neste status.</span>
+            </p>
+        </div>
+    </section>
+    {% empty %}
+    <div class="kanban-no-statuses">
+        <i class="bi bi-kanban" aria-hidden="true"></i>
+        <h2>Nenhum status cadastrado</h2>
+        <p>Cadastre status para organizar os chamados em colunas.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<script src="{% static 'spark-admin/js/ticket-kanban.js' %}?v=3" defer></script>
+{% endblock %}

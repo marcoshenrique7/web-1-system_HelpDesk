@@ -22,7 +22,7 @@
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next }}">
           <div class="mb-3">
-            <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            <label class="form-label" for="{{ form.username.id_for_label }}">E-mail</label>
             {{ form.username }}
             {{ form.username.errors }}
           </div>

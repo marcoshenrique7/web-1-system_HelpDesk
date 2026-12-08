@@ -11,7 +11,7 @@ O sistema contará com as seguintes funcionalidades:
 
 - **Gerenciamento de usuários:** cadastro, consulta, edição e exclusão de usuários, com associação aos respectivos setores.
 - **Gerenciamento de setores:** cadastro e organização dos setores da empresa.
-- **Gerenciamento de chamados:** abertura, edição, consulta, cancelamento e acompanhamento de chamados.
+- **Gerenciamento de chamados:** abertura, edição, consulta, cancelamento e acompanhamento em lista ou quadro Kanban, com movimentação entre status.
 - **Atribuição de chamados:** direcionamento de chamados para um ou mais setores responsáveis.
 - **Gerenciamento de prioridades:** classificação dos chamados em baixa, média, alta e crítica.
 - **Gerenciamento de status:** acompanhamento dos chamados conforme suas etapas de atendimento.
