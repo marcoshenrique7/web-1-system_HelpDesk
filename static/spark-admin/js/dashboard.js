@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
                 fontFamily: 'Plus Jakarta Sans, sans-serif'
             },
-            colors: ['#072F1F', '#B4F105'], // Dark Green (Income), Lime Green (Expenses)
+            colors: ['#5A1D2D', '#E7B8C2'],
             states: {
                 hover: {
                     filter: {
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 fontFamily: 'Plus Jakarta Sans, sans-serif'
             },
             labels: ['View Count', 'Percentage', 'Sales'],
-            colors: ['#B4F105', '#051C12', '#F97316'], // Lime, Forest Dark, Orange
+            colors: ['#E7B8C2', '#32101B', '#F97316'],
             states: {
                 hover: {
                     filter: {

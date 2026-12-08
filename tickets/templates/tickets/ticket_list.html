@@ -3,7 +3,13 @@
 {% block content %}
 <div class="page-header">
     <div><h1 class="page-title">Chamados</h1><p class="page-subtitle">Consulte e gerencie as solicitações.</p></div>
-    <a class="btn btn-primary" href="{% url 'tickets:create' %}"><i class="bi bi-plus-lg me-2"></i>Novo chamado</a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group ticket-view-switch" role="group" aria-label="Visualização dos chamados">
+            <a class="btn btn-primary" href="{% url 'tickets:list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" aria-current="page"><i class="bi bi-list-ul me-1"></i>Lista</a>
+            <a class="btn btn-outline-primary" href="{% url 'tickets:kanban' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"><i class="bi bi-kanban me-1"></i>Quadro Kanban</a>
+        </div>
+        <a class="btn btn-primary" href="{% url 'tickets:create' %}"><i class="bi bi-plus-lg me-2"></i>Novo chamado</a>
+    </div>
 </div>
 
 <div class="card mb-4"><div class="card-body">

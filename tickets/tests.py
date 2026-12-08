@@ -5,7 +5,7 @@ from django.urls import reverse
 from accounts.models import UserProfile
 from organization.models import Sector
 
-from .models import Priority, Ticket, TicketStatus
+from .models import Priority, Ticket, TicketInteraction, TicketStatus
 
 User = get_user_model()
 
@@ -68,6 +68,7 @@ class TicketAccessTests(TestCase):
         response = self.client.get(reverse("tickets:list"))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("tickets:kanban"))
         visible_titles = {ticket.title for ticket in response.context["tickets"]}
         self.assertEqual(
             visible_titles,
@@ -105,3 +106,90 @@ class TicketAccessTests(TestCase):
             self.client.get(reverse("tickets:statuses")).status_code,
             200,
         )
+
+    def test_kanban_shows_all_statuses_and_only_visible_tickets(self):
+        TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.common_user)
+
+        response = self.client.get(reverse("tickets:kanban"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Quadro Kanban")
+        self.assertContains(response, 'data-can-move="true"')
+        columns = response.context["board_columns"]
+        self.assertEqual(
+            [column["status"] for column in columns],
+            list(TicketStatus.objects.all()),
+        )
+        visible_tickets = {
+            ticket.pk
+            for column in columns
+            for ticket in column["tickets"]
+        }
+        self.assertEqual(
+            visible_tickets,
+            {
+                self.own_ticket.pk,
+                self.sector_ticket.pk,
+                self.assigned_ticket.pk,
+            },
+        )
+
+    def test_requester_can_move_ticket_and_change_is_recorded(self):
+        next_status, _ = TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.common_user)
+
+        response = self.client.post(
+            reverse("tickets:status-change", kwargs={"pk": self.own_ticket.pk}),
+            {"status": next_status.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        self.own_ticket.refresh_from_db()
+        self.assertEqual(self.own_ticket.status, next_status)
+        interaction = self.own_ticket.interactions.get()
+        self.assertEqual(
+            interaction.interaction_type,
+            TicketInteraction.InteractionType.STATUS,
+        )
+        self.assertIn("Aberto", interaction.description)
+        self.assertIn("Em andamento", interaction.description)
+
+    def test_user_cannot_move_visible_ticket_they_do_not_own(self):
+        next_status, _ = TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.common_user)
+
+        response = self.client.post(
+            reverse("tickets:status-change", kwargs={"pk": self.sector_ticket.pk}),
+            {"status": next_status.pk},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.sector_ticket.refresh_from_db()
+        self.assertEqual(self.sector_ticket.status, self.status)
+
+    def test_assignee_can_move_their_ticket(self):
+        next_status, _ = TicketStatus.objects.get_or_create(
+            name="Em andamento",
+            defaults={"order": 2},
+        )
+        self.client.force_login(self.common_user)
+
+        response = self.client.post(
+            reverse("tickets:status-change", kwargs={"pk": self.assigned_ticket.pk}),
+            {"status": next_status.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assigned_ticket.refresh_from_db()
+        self.assertEqual(self.assigned_ticket.status, next_status)
