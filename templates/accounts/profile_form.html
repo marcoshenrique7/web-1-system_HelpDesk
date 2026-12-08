@@ -18,26 +18,61 @@
         {% else %}
           <div id="profile-image-preview" class="profile-photo-preview profile-photo-placeholder"><i class="bi bi-person-fill"></i></div>
         {% endif %}
-        <div class="profile-photo-help">Escolha uma imagem para atualizar sua foto de perfil. A prévia muda ao selecionar o arquivo.</div>
+        <div class="profile-photo-controls">
+          {{ form.image }}
+          <label class="btn btn-outline-primary profile-photo-button" for="profile-image-input" tabindex="0" role="button">
+            <i class="bi bi-camera me-1" aria-hidden="true"></i>Alterar foto
+          </label>
+          {% for error in form.image.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
       </div>
       {% for field in form %}
+        {% if field.name != "image" %}
         <div class="mb-3">
           <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
           {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
         </div>
+        {% endif %}
       {% endfor %}
       <button class="btn btn-primary" type="submit">Salvar perfil</button>
-      <a class="btn btn-outline-secondary" href="{% url 'accounts:password-change' %}">Alterar senha</a>
+    </form>
+  </div>
+</div>
+<div class="card shadow-sm mt-4">
+  <div class="card-body">
+    <h2 class="h5 mb-1">Trocar senha</h2>
+    <p class="text-muted mb-3">Escolha uma nova senha e confirme para salvar.</p>
+    <form method="post" action="{% url 'accounts:profile-password-update' %}" novalidate>
+      {% csrf_token %}
+      {{ password_form.non_field_errors }}
+      {% for field in password_form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit">Confirmar troca</button>
+      <a class="btn btn-outline-secondary" href="{% url 'accounts:profile' %}">Cancelar</a>
     </form>
   </div>
 </div>
 <script>
   const imageInput = document.getElementById("profile-image-input");
   const imagePreview = document.getElementById("profile-image-preview");
+  const imageButton = document.querySelector(".profile-photo-button");
+  imageButton?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      imageInput?.click();
+    }
+  });
   imageInput?.addEventListener("change", (event) => {
     const file = event.target.files?.[0];
-    if (!file || !file.type.startsWith("image/")) return;
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (imagePreview.tagName === "IMG") {

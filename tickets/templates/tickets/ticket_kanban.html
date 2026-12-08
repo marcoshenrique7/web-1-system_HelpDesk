@@ -51,7 +51,7 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-6 col-lg-2">
+            {% if can_filter_by_sector %}<div class="col-md-6 col-lg-2">
                 <label class="form-label" for="kanban-sector">Setor</label>
                 <select class="form-select" id="kanban-sector" name="sector">
                     <option value="">Todos</option>
@@ -59,7 +59,7 @@
                     <option value="{{ sector.pk }}" {% if request.GET.sector == sector.pk|stringformat:'s' %}selected{% endif %}>{{ sector.name }}</option>
                     {% endfor %}
                 </select>
-            </div>
+            </div>{% endif %}
             <div class="col-md-6 col-lg-2">
                 <label class="form-label" for="kanban-assignee">Responsável</label>
                 <select class="form-select" id="kanban-assignee" name="assignee">

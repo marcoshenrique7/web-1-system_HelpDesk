@@ -18,6 +18,7 @@ from .decorators import app_admin_required, has_app_admin_access
 from .forms import (
     AccountProfileForm,
     EmailAuthenticationForm,
+    ProfileSetPasswordForm,
     StyledPasswordChangeForm,
     UserForm,
 )
@@ -40,7 +41,13 @@ def login_view(request):
     )
     next_url = request.POST.get('next') or request.GET.get('next', '')
     if request.method == 'POST' and form.is_valid():
-        auth_login(request, form.get_user())
+        authenticated_user = form.get_user()
+        if authenticated_user.is_superuser:
+            UserProfile.objects.get_or_create(
+                user=authenticated_user,
+                defaults={"role": UserProfile.Role.ADMIN},
+            )
+        auth_login(request, authenticated_user)
         if url_has_allowed_host_and_scheme(
             next_url,
             allowed_hosts={request.get_host()},
@@ -72,6 +79,23 @@ def password_change_view(request):
         messages.success(request, 'Sua senha foi alterada com sucesso.')
         return redirect('accounts:profile')
     return render(request, 'accounts/password_change.html', {'form': form})
+
+
+@login_required
+@require_POST
+def profile_password_update(request):
+    form = ProfileSetPasswordForm(request.user, request.POST)
+    if form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, 'Sua senha foi alterada com sucesso.')
+        return redirect('accounts:profile')
+    profile_form = AccountProfileForm(instance=request.user)
+    return render(
+        request,
+        'accounts/profile_form.html',
+        {'form': profile_form, 'password_form': form},
+    )
 
 
 def _role_label(user, profile):
@@ -257,4 +281,8 @@ def account_profile(request):
         form.save()
         messages.success(request, "Seus dados foram atualizados.")
         return redirect("accounts:profile")
-    return render(request, "accounts/profile_form.html", {"form": form})
+    return render(
+        request,
+        "accounts/profile_form.html",
+        {"form": form, "password_form": ProfileSetPasswordForm(request.user)},
+    )

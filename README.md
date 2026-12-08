@@ -76,7 +76,7 @@ Siga as instruções no terminal para informar e-mail/nome de usuário e senha. 
 
 ### 6. Acessar e preparar o sistema
 
-Abra [http://localhost:8000](http://localhost:8000) e entre com o administrador criado. Para começar a usar os chamados:
+Abra [http://localhost:8000](http://localhost:8000) e entre com o e-mail informado ao criar o superusuário ou com o nome de usuário, usando a senha definida. Para começar a usar os chamados:
 
 1. Cadastre um ou mais setores na área **Setores**.
 2. Cadastre os usuários que usarão o sistema e associe cada um aos setores correspondentes.
