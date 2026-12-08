@@ -4,8 +4,11 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils.decorators import method_decorator
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from accounts.decorators import app_admin_required, has_app_admin_access
+from accounts.models import UserProfile
 from organization.models import Sector
 
 from .forms import (
@@ -21,6 +24,23 @@ from .forms import (
 from .models import Priority, Ticket, TicketAttachment, TicketComment, TicketInteraction, TicketRouting, TicketStatus
 
 
+def _tickets_visible_to(user):
+    queryset = Ticket.objects.all()
+    if has_app_admin_access(user):
+        return queryset
+    sector_ids = UserProfile.objects.filter(user=user).values_list('sectors', flat=True)
+    return queryset.filter(
+        Q(requester=user) | Q(assignee=user) | Q(sectors__in=sector_ids)
+    ).distinct()
+
+
+class VisibleTicketRelatedMixin:
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            ticket__in=_tickets_visible_to(self.request.user)
+        )
+
+
 class TicketListView(LoginRequiredMixin, ListView):
     model = Ticket
     template_name = 'tickets/ticket_list.html'
@@ -28,7 +48,9 @@ class TicketListView(LoginRequiredMixin, ListView):
     paginate_by = 10
 
     def get_queryset(self):
-        queryset = Ticket.objects.select_related('requester', 'assignee', 'priority', 'status').prefetch_related('sectors')
+        queryset = _tickets_visible_to(self.request.user).select_related(
+            'requester', 'assignee', 'priority', 'status'
+        ).prefetch_related('sectors')
         query = self.request.GET.get('q', '').strip()
         status = self.request.GET.get('status', '')
         priority = self.request.GET.get('priority', '')
@@ -56,6 +78,9 @@ class TicketDetailView(LoginRequiredMixin, DetailView):
     model = Ticket
     template_name = 'tickets/ticket_detail.html'
 
+    def get_queryset(self):
+        return _tickets_visible_to(self.request.user)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['comment_form'] = TicketCommentForm()
@@ -69,7 +94,10 @@ class TicketDetailView(LoginRequiredMixin, DetailView):
         profile = getattr(self.request.user, 'profile', None)
         user_sector_ids = set(profile.sectors.values_list('pk', flat=True)) if profile else set()
         ticket_sector_ids = set(self.object.sectors.values_list('pk', flat=True))
-        context['can_assume_ticket'] = (not self.object.assignee) and bool(user_sector_ids & ticket_sector_ids)
+        context['can_assume_ticket'] = (not self.object.assignee) and (
+            has_app_admin_access(self.request.user)
+            or bool(user_sector_ids & ticket_sector_ids)
+        )
         return context
 
 
@@ -88,9 +116,12 @@ class TicketUpdateView(LoginRequiredMixin, UpdateView):
     form_class = TicketForm
     template_name = 'tickets/ticket_form.html'
 
+    def get_queryset(self):
+        return _tickets_visible_to(self.request.user)
+
     def dispatch(self, request, *args, **kwargs):
         ticket = self.get_object()
-        if ticket.requester != request.user:
+        if ticket.requester != request.user and not has_app_admin_access(request.user):
             raise PermissionDenied('Somente o solicitante que abriu o chamado pode alterar suas informações base.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -100,19 +131,24 @@ class TicketDeleteView(LoginRequiredMixin, DeleteView):
     template_name = 'tickets/ticket_confirm_delete.html'
     success_url = reverse_lazy('tickets:list')
 
+    def get_queryset(self):
+        return _tickets_visible_to(self.request.user)
+
     def dispatch(self, request, *args, **kwargs):
         ticket = self.get_object()
-        if ticket.requester != request.user:
+        if ticket.requester != request.user and not has_app_admin_access(request.user):
             raise PermissionDenied('Somente o solicitante que abriu o chamado pode excluir este chamado.')
         return super().dispatch(request, *args, **kwargs)
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class PriorityListView(LoginRequiredMixin, ListView):
     model = Priority
     template_name = 'tickets/priority_list.html'
     context_object_name = 'priorities'
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class PriorityCreateView(LoginRequiredMixin, CreateView):
     model = Priority
     form_class = PriorityForm
@@ -120,6 +156,7 @@ class PriorityCreateView(LoginRequiredMixin, CreateView):
     success_url = reverse_lazy('tickets:priorities')
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class PriorityUpdateView(LoginRequiredMixin, UpdateView):
     model = Priority
     form_class = PriorityForm
@@ -127,6 +164,7 @@ class PriorityUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy('tickets:priorities')
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class PriorityDeleteView(LoginRequiredMixin, DeleteView):
     model = Priority
     template_name = 'tickets/priority_confirm_delete.html'
@@ -138,7 +176,9 @@ class TicketCommentCreateView(LoginRequiredMixin, CreateView):
     form_class = TicketCommentForm
 
     def form_valid(self, form):
-        form.instance.ticket_id = self.kwargs['pk']
+        form.instance.ticket = get_object_or_404(
+            _tickets_visible_to(self.request.user), pk=self.kwargs['pk']
+        )
         form.instance.author = self.request.user
         return super().form_valid(form)
 
@@ -146,14 +186,14 @@ class TicketCommentCreateView(LoginRequiredMixin, CreateView):
         return reverse('tickets:detail', kwargs={'pk': self.kwargs['pk']})
 
 
-class TicketCommentUpdateView(LoginRequiredMixin, UpdateView):
+class TicketCommentUpdateView(VisibleTicketRelatedMixin, LoginRequiredMixin, UpdateView):
     model = TicketComment
     form_class = TicketCommentForm
     template_name = 'tickets/comment_form.html'
 
     def dispatch(self, request, *args, **kwargs):
         comment = self.get_object()
-        if not request.user.is_superuser and comment.author != request.user and comment.ticket.requester != request.user:
+        if not has_app_admin_access(request.user) and comment.author != request.user and comment.ticket.requester != request.user:
             raise PermissionDenied('Você não pode alterar este comentário.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -161,13 +201,13 @@ class TicketCommentUpdateView(LoginRequiredMixin, UpdateView):
         return reverse('tickets:detail', kwargs={'pk': self.object.ticket_id})
 
 
-class TicketCommentDeleteView(LoginRequiredMixin, DeleteView):
+class TicketCommentDeleteView(VisibleTicketRelatedMixin, LoginRequiredMixin, DeleteView):
     model = TicketComment
     template_name = 'tickets/comment_confirm_delete.html'
 
     def dispatch(self, request, *args, **kwargs):
         comment = self.get_object()
-        if not request.user.is_superuser and comment.author != request.user and comment.ticket.requester != request.user:
+        if not has_app_admin_access(request.user) and comment.author != request.user and comment.ticket.requester != request.user:
             raise PermissionDenied('Você não pode excluir este comentário.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -180,7 +220,9 @@ class TicketInteractionCreateView(LoginRequiredMixin, CreateView):
     form_class = TicketInteractionForm
 
     def form_valid(self, form):
-        form.instance.ticket_id = self.kwargs['pk']
+        form.instance.ticket = get_object_or_404(
+            _tickets_visible_to(self.request.user), pk=self.kwargs['pk']
+        )
         form.instance.author = self.request.user
         return super().form_valid(form)
 
@@ -188,7 +230,7 @@ class TicketInteractionCreateView(LoginRequiredMixin, CreateView):
         return reverse('tickets:detail', kwargs={'pk': self.kwargs['pk']})
 
 
-class TicketInteractionUpdateView(LoginRequiredMixin, UpdateView):
+class TicketInteractionUpdateView(VisibleTicketRelatedMixin, LoginRequiredMixin, UpdateView):
     model = TicketInteraction
     form_class = TicketInteractionForm
     template_name = 'tickets/interaction_form.html'
@@ -197,7 +239,7 @@ class TicketInteractionUpdateView(LoginRequiredMixin, UpdateView):
         return reverse('tickets:detail', kwargs={'pk': self.object.ticket_id})
 
 
-class TicketInteractionDeleteView(LoginRequiredMixin, DeleteView):
+class TicketInteractionDeleteView(VisibleTicketRelatedMixin, LoginRequiredMixin, DeleteView):
     model = TicketInteraction
     template_name = 'tickets/interaction_confirm_delete.html'
 
@@ -210,7 +252,9 @@ class TicketAttachmentCreateView(LoginRequiredMixin, CreateView):
     form_class = TicketAttachmentForm
 
     def form_valid(self, form):
-        form.instance.ticket_id = self.kwargs['pk']
+        form.instance.ticket = get_object_or_404(
+            _tickets_visible_to(self.request.user), pk=self.kwargs['pk']
+        )
         form.instance.uploaded_by = self.request.user
         return super().form_valid(form)
 
@@ -218,14 +262,14 @@ class TicketAttachmentCreateView(LoginRequiredMixin, CreateView):
         return reverse('tickets:detail', kwargs={'pk': self.kwargs['pk']})
 
 
-class TicketAttachmentUpdateView(LoginRequiredMixin, UpdateView):
+class TicketAttachmentUpdateView(VisibleTicketRelatedMixin, LoginRequiredMixin, UpdateView):
     model = TicketAttachment
     form_class = TicketAttachmentForm
     template_name = 'tickets/attachment_form.html'
 
     def dispatch(self, request, *args, **kwargs):
         attachment = self.get_object()
-        if not request.user.is_superuser and attachment.uploaded_by != request.user and attachment.ticket.requester != request.user:
+        if not has_app_admin_access(request.user) and attachment.uploaded_by != request.user and attachment.ticket.requester != request.user:
             raise PermissionDenied('Você não pode alterar este anexo.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -233,13 +277,13 @@ class TicketAttachmentUpdateView(LoginRequiredMixin, UpdateView):
         return reverse('tickets:detail', kwargs={'pk': self.object.ticket_id})
 
 
-class TicketAttachmentDeleteView(LoginRequiredMixin, DeleteView):
+class TicketAttachmentDeleteView(VisibleTicketRelatedMixin, LoginRequiredMixin, DeleteView):
     model = TicketAttachment
     template_name = 'tickets/attachment_confirm_delete.html'
 
     def dispatch(self, request, *args, **kwargs):
         attachment = self.get_object()
-        if not request.user.is_superuser and attachment.uploaded_by != request.user and attachment.ticket.requester != request.user:
+        if not has_app_admin_access(request.user) and attachment.uploaded_by != request.user and attachment.ticket.requester != request.user:
             raise PermissionDenied('Você não pode excluir este anexo.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -247,12 +291,14 @@ class TicketAttachmentDeleteView(LoginRequiredMixin, DeleteView):
         return reverse('tickets:detail', kwargs={'pk': self.object.ticket_id})
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class StatusListView(LoginRequiredMixin, ListView):
     model = TicketStatus
     template_name = 'tickets/status_list.html'
     context_object_name = 'statuses'
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class StatusCreateView(LoginRequiredMixin, CreateView):
     model = TicketStatus
     form_class = StatusForm
@@ -260,6 +306,7 @@ class StatusCreateView(LoginRequiredMixin, CreateView):
     success_url = reverse_lazy('tickets:statuses')
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class StatusUpdateView(LoginRequiredMixin, UpdateView):
     model = TicketStatus
     form_class = StatusForm
@@ -267,6 +314,7 @@ class StatusUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy('tickets:statuses')
 
 
+@method_decorator(app_admin_required, name='dispatch')
 class StatusDeleteView(LoginRequiredMixin, DeleteView):
     model = TicketStatus
     template_name = 'tickets/status_confirm_delete.html'
@@ -278,9 +326,12 @@ class TicketSectorUpdateView(LoginRequiredMixin, UpdateView):
     form_class = TicketSectorForm
     template_name = 'tickets/ticket_sectors.html'
 
+    def get_queryset(self):
+        return _tickets_visible_to(self.request.user)
+
     def dispatch(self, request, *args, **kwargs):
         ticket = self.get_object()
-        if not request.user.is_superuser and ticket.assignee != request.user:
+        if not has_app_admin_access(request.user) and ticket.assignee != request.user:
             raise PermissionDenied('Somente o responsável ou um administrador pode alterar os setores envolvidos.')
         return super().dispatch(request, *args, **kwargs)
 
@@ -328,10 +379,10 @@ class TicketSectorUpdateView(LoginRequiredMixin, UpdateView):
 
 @login_required
 def TicketSectorRemoveView(request, pk, sector_id):
-    ticket = get_object_or_404(Ticket, pk=pk)
+    ticket = get_object_or_404(_tickets_visible_to(request.user), pk=pk)
     if request.method != 'POST':
         raise PermissionDenied
-    if not request.user.is_superuser and ticket.assignee != request.user:
+    if not has_app_admin_access(request.user) and ticket.assignee != request.user:
         raise PermissionDenied('Somente o responsável ou um administrador pode alterar os setores envolvidos.')
 
     sector = get_object_or_404(ticket.sectors, pk=sector_id)
@@ -350,14 +401,14 @@ def TicketSectorRemoveView(request, pk, sector_id):
 
 @login_required
 def TicketAssumeView(request, pk):
-    ticket = get_object_or_404(Ticket, pk=pk)
+    ticket = get_object_or_404(_tickets_visible_to(request.user), pk=pk)
     if request.method != 'POST':
         raise PermissionDenied
     if ticket.assignee:
         raise PermissionDenied('Este chamado já possui um responsável.')
 
     profile = getattr(request.user, 'profile', None)
-    if not request.user.is_superuser:
+    if not has_app_admin_access(request.user):
         if not profile:
             raise PermissionDenied('Seu perfil não está associado a um setor.')
         matching_sector = profile.sectors.filter(pk__in=ticket.sectors.values_list('pk', flat=True)).first()
@@ -368,7 +419,7 @@ def TicketAssumeView(request, pk):
     ticket.save(update_fields=['assignee', 'updated_at'])
 
     source_sector = None
-    if not request.user.is_superuser:
+    if not has_app_admin_access(request.user):
         source_sector = matching_sector
     TicketRouting.objects.create(
         ticket=ticket,
@@ -388,10 +439,10 @@ def TicketAssumeView(request, pk):
 
 @login_required
 def TicketRoutingView(request, pk):
-    ticket = get_object_or_404(Ticket, pk=pk)
+    ticket = get_object_or_404(_tickets_visible_to(request.user), pk=pk)
     if request.method != 'POST':
         raise PermissionDenied
-    if not request.user.is_superuser and ticket.assignee != request.user:
+    if not has_app_admin_access(request.user) and ticket.assignee != request.user:
         raise PermissionDenied('Somente o responsável ou um administrador pode encaminhar o chamado.')
 
     form = TicketRoutingForm(request.POST)

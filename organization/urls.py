@@ -1,12 +1,20 @@
 from django.urls import path
 
-from .views import SectorCreateView, SectorDeleteView, SectorListView, SectorUpdateView
+from . import views
 
-app_name = 'organization'
+app_name = "organization"
 
 urlpatterns = [
-    path('', SectorListView.as_view(), name='list'),
-    path('novo/', SectorCreateView.as_view(), name='create'),
-    path('<int:pk>/editar/', SectorUpdateView.as_view(), name='update'),
-    path('<int:pk>/excluir/', SectorDeleteView.as_view(), name='delete'),
+    path("", views.sector_list, name="list"),
+    path("novo/", views.sector_create, name="create"),
+    path("<int:pk>/editar/", views.sector_edit, name="update"),
+    path("<int:pk>/excluir/", views.sector_deactivate, name="delete"),
+    path("sectors/", views.sector_list, name="sector-list"),
+    path("sectors/new/", views.sector_create, name="sector-create"),
+    path("sectors/<int:pk>/edit/", views.sector_edit, name="sector-edit"),
+    path(
+        "sectors/<int:pk>/status/",
+        views.sector_toggle_status,
+        name="sector-status",
+    ),
 ]

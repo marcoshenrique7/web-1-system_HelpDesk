@@ -1,0 +1,59 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Usuários{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Usuários</h1>
+    <p class="text-muted mb-0">Contas cadastradas e seus setores.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'accounts:user-create' %}">
+    <i class="bi bi-person-plus"></i> Cadastrar usuário
+  </a>
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>E-mail</th>
+          <th>Setores</th>
+          <th>Acesso</th>
+          <th>Status</th>
+          <th><span class="visually-hidden">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in user_rows %}
+          <tr>
+            <td>{{ row.user.get_full_name|default:row.user.username }}</td>
+            <td>{{ row.user.email }}</td>
+            <td>
+              {% for sector in row.sectors %}
+                <span class="badge text-bg-secondary">{{ sector.name }}</span>
+              {% empty %}
+                <span class="text-muted">Sem setor</span>
+              {% endfor %}
+            </td>
+            <td>{{ row.role_label }}</td>
+            <td>
+              {% if row.user.is_active %}
+                <span class="badge text-bg-success">Ativo</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Inativo</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:user-detail' row.user.pk %}">Detalhes</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-muted py-4" colspan="6">Nenhum usuário cadastrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

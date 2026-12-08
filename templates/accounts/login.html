@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acesso | HelpDesk</title>
+  <link rel="stylesheet" href="{% static 'spark-admin/libs/bootstrap/css/bootstrap.min.css' %}">
+</head>
+<body class="bg-light">
+  <main class="container min-vh-100 d-flex align-items-center justify-content-center">
+    <section class="card shadow-sm w-100" style="max-width: 420px;">
+      <div class="card-body p-4">
+        <h1 class="h3 mb-4">Entrar no HelpDesk</h1>
+        {% if form.errors %}
+          <div class="alert alert-danger" role="alert">E-mail ou senha inválidos.</div>
+        {% endif %}
+        {% if next %}
+          <p>Entre para acessar a página solicitada.</p>
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {{ form.username.errors }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.password.id_for_label }}">Senha</label>
+            {{ form.password }}
+            {{ form.password.errors }}
+          </div>
+          <button class="btn btn-primary w-100" type="submit">Entrar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

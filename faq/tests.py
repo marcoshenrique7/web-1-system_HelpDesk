@@ -15,7 +15,7 @@ class FAQCRUDTests(TestCase):
 	def test_anonymous_user_is_redirected_to_login(self):
 		response = self.client.get(reverse('faq:list'))
 
-		self.assertRedirects(response, f'{reverse("login")}?next={reverse("faq:list")}')
+		self.assertRedirects(response, f'{reverse("accounts:login")}?next={reverse("faq:list")}')
 
 	def test_list_displays_question_and_answer(self):
 		self.client.force_login(self.user)
