@@ -1,0 +1,43 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h1 class="h2">{{ page_title }}</h1>
+  <p class="text-muted mb-0">O usuário deve estar associado a pelo menos um setor.</p>
+</div>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="{% if field.name == 'sectors' %}col-12{% else %}col-md-6{% endif %}">
+            {% if field.name == "is_active" %}
+              <div class="form-check mt-4">
+                {{ field }}
+                <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              </div>
+            {% else %}
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-primary" type="submit">Salvar</button>
+        {% if managed_user %}
+          <a class="btn btn-outline-secondary" href="{% url 'accounts:user-detail' managed_user.pk %}">Cancelar</a>
+        {% else %}
+          <a class="btn btn-outline-secondary" href="{% url 'accounts:user-list' %}">Cancelar</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

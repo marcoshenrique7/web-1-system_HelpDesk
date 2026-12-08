@@ -1,0 +1,49 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Setores{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Setores</h1>
+    <p class="text-muted mb-0">Gerencie os setores disponíveis para os usuários.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'organization:sector-create' %}">Cadastrar setor</a>
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Nome</th><th>Status</th><th class="text-end">Ações</th></tr>
+      </thead>
+      <tbody>
+        {% for sector in sectors %}
+          <tr>
+            <td>{{ sector.name }}</td>
+            <td>
+              {% if sector.is_active %}
+                <span class="badge text-bg-success">Ativo</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Inativo</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'organization:sector-edit' sector.pk %}">Editar</a>
+              <form class="d-inline" method="post" action="{% url 'organization:sector-status' sector.pk %}">
+                {% csrf_token %}
+                {% if sector.is_active %}
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Desativar</button>
+                {% else %}
+                  <button class="btn btn-sm btn-outline-success" type="submit">Reativar</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="text-center text-muted py-4" colspan="3">Nenhum setor cadastrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
