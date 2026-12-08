@@ -40,6 +40,11 @@
                         <i class="bi bi-list-check"></i><span>Status</span>
                     </a>
                 </li>
+                <li class="sidebar-menu-item">
+                    <a href="{% url 'faq:list' %}" class="sidebar-menu-link {% if request.resolver_match.app_name == 'faq' %}active{% endif %}">
+                        <i class="bi bi-question-circle-fill"></i><span>Perguntas frequentes</span>
+                    </a>
+                </li>
             </ul>
         </div>
     </div>
