@@ -2,14 +2,17 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .decorators import app_admin_required
+from .decorators import app_admin_required, has_app_admin_access
 from .forms import AccountProfileForm, UserForm
 from .models import UserProfile
 
 User = get_user_model()
+
+from tickets.models import Ticket, TicketStatus
 
 
 def _role_label(user, profile):
@@ -22,7 +25,28 @@ def _role_label(user, profile):
 
 @login_required
 def dashboard(request):
-    return render(request, "index.html")
+    tickets = Ticket.objects.all()
+    if not has_app_admin_access(request.user):
+        sector_ids = UserProfile.objects.filter(
+            user=request.user
+        ).values_list("sectors", flat=True)
+        tickets = tickets.filter(
+            Q(requester=request.user)
+            | Q(assignee=request.user)
+            | Q(sectors__in=sector_ids)
+        ).distinct()
+    recent_tickets = tickets.select_related(
+        'status', 'priority', 'requester', 'assignee'
+    ).order_by('-created_at')[:6]
+    context = {
+        'total_tickets': tickets.count(),
+        'open_tickets': tickets.exclude(status__is_final=True).count(),
+        'assigned_tickets': tickets.filter(assignee__isnull=False).count(),
+        'unassigned_tickets': tickets.filter(assignee__isnull=True).count(),
+        'recent_tickets': recent_tickets,
+        'ticket_statuses': TicketStatus.objects.all(),
+    }
+    return render(request, "index.html", context)
 
 
 @app_admin_required

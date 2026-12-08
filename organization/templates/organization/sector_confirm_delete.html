@@ -1,0 +1,3 @@
+{% extends 'tickets/base.html' %}
+{% block title %}Desativar setor{% endblock %}
+{% block content %}<div class="row justify-content-center"><div class="col-md-6"><div class="card border-warning"><div class="card-body p-4"><h1 class="h4 text-warning">Desativar setor</h1><p>Deseja desativar <strong>{{ object.name }}</strong>? O setor não será removido e poderá ser reativado depois.</p><form method="post">{% csrf_token %}<button class="btn btn-warning" type="submit">Confirmar desativação</button> <a class="btn btn-outline-secondary" href="{% url 'organization:sector-list' %}">Cancelar</a></form></div></div></div></div>{% endblock %}

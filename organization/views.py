@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.decorators import app_admin_required
 
@@ -42,7 +42,7 @@ def sector_edit(request, pk):
     return render(
         request,
         "organization/sector_form.html",
-        {"form": form, "page_title": "Editar setor"},
+        {"form": form, "page_title": "Editar setor", "object": sector},
     )
 
 
@@ -55,3 +55,19 @@ def sector_toggle_status(request, pk):
     status = "ativado" if sector.is_active else "desativado"
     messages.success(request, f"Setor {status} com sucesso.")
     return redirect("organization:sector-list")
+
+
+@app_admin_required
+@require_http_methods(["GET", "POST"])
+def sector_deactivate(request, pk):
+    sector = get_object_or_404(Sector, pk=pk)
+    if request.method == "POST":
+        sector.is_active = False
+        sector.save(update_fields=["is_active"])
+        messages.success(request, "Setor desativado com sucesso.")
+        return redirect("organization:sector-list")
+    return render(
+        request,
+        "organization/sector_confirm_delete.html",
+        {"object": sector},
+    )

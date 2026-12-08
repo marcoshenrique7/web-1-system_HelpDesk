@@ -167,7 +167,7 @@ class UserManagementTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("dashboard"))
+        self.assertRedirects(response, reverse("tickets:list"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
     def test_superuser_can_create_app_admin_who_manages_sectors(self):
