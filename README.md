@@ -104,7 +104,13 @@ pip install -r requirements.txt
 python manage.py migrate
 ```
 
-**7. Iniciar o servidor de desenvolvimento**
+**7. Criar o administrador inicial**
+
+```bash
+python manage.py createsuperuser
+```
+
+**8. Iniciar o servidor de desenvolvimento**
 
 ```bash
 python manage.py runserver
@@ -114,11 +120,25 @@ Após iniciar o servidor, acesse:
 
 http://127.0.0.1:8000/
 
+## Perfis e gerenciamento
+
+O superusuário inicial, criado com `createsuperuser`, entra na interface do HelpDesk
+e pode criar administradores do aplicativo. O perfil **Administrador** gerencia
+usuários e setores pela interface do app (`/accounts/users/` e
+`/organization/sectors/`); apenas o superusuário pode promover outra conta a
+administrador. Esse perfil não recebe privilégios de superusuário nem precisa usar o
+Django Admin. Cada usuário criado deve estar associado a pelo menos um setor.
+
+O perfil **Usuário comum** pode entrar em `/accounts/login/`, editar os próprios dados
+e alterar a própria senha, mas não pode gerenciar usuários ou setores. As operações de
+chamados descritas nos requisitos pertencem ao módulo `tickets`, que ainda está em
+desenvolvimento e deverá aplicar suas próprias regras por usuário e setor.
+
 ## Documentação
 
-Os requisitos funcionais e não funcionais do sistema estão disponíveis no diretório `docs/`.
+Os requisitos funcionais e não funcionais do sistema estão disponíveis no diretório `artefacts/`.
 
-- `docs/RF e RNF.pdf` — Documento de requisitos funcionais e não funcionais.
+- `artefacts/RF e RNF.pdf` — Documento de requisitos funcionais e não funcionais.
 
 ## Equipe
 

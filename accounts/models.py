@@ -5,8 +5,23 @@ from organization.models import Sector
 
 
 class UserProfile(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "admin", "Administrador"
+        COMMON = "user", "Usuário comum"
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
-    sectors = models.ManyToManyField(Sector, blank=True, related_name='users', verbose_name='Setores')
+    sectors = models.ManyToManyField(
+        Sector,
+        blank=True,
+        related_name='users',
+        verbose_name='Setores',
+    )
+    role = models.CharField(
+        "tipo de acesso",
+        max_length=5,
+        choices=Role.choices,
+        default=Role.COMMON,
+    )
 
     class Meta:
         verbose_name = 'perfil de usuário'

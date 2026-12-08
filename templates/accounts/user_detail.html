@@ -1,0 +1,45 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Detalhes do usuário{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h2 mb-0">Detalhes do usuário</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'accounts:user-list' %}">Voltar</a>
+    <a class="btn btn-primary" href="{% url 'accounts:user-edit' managed_user.pk %}">Editar</a>
+  </div>
+</div>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-3">Nome</dt>
+      <dd class="col-sm-9">{{ managed_user.get_full_name|default:"—" }}</dd>
+      <dt class="col-sm-3">E-mail</dt>
+      <dd class="col-sm-9">{{ managed_user.email|default:"—" }}</dd>
+      <dt class="col-sm-3">Setores</dt>
+      <dd class="col-sm-9">
+        {% for sector in sectors %}
+          <span class="badge text-bg-secondary">{{ sector.name }}</span>
+        {% empty %}
+          <span class="text-muted">Nenhum setor associado</span>
+        {% endfor %}
+      </dd>
+      <dt class="col-sm-3">Tipo de acesso</dt>
+      <dd class="col-sm-9">{{ role_label }}</dd>
+      <dt class="col-sm-3">Status</dt>
+      <dd class="col-sm-9">{% if managed_user.is_active %}Ativo{% else %}Inativo{% endif %}</dd>
+    </dl>
+  </div>
+</div>
+{% if not managed_user.is_superuser and managed_user.pk != request.user.pk %}
+  <form class="mt-3" method="post" action="{% url 'accounts:user-status' managed_user.pk %}">
+    {% csrf_token %}
+    {% if managed_user.is_active %}
+      <button class="btn btn-outline-danger" type="submit">Desativar usuário</button>
+    {% else %}
+      <button class="btn btn-outline-success" type="submit">Reativar usuário</button>
+    {% endif %}
+  </form>
+{% endif %}
+{% endblock %}

@@ -43,15 +43,20 @@
           <li class="sidebar-menu-item"><a href="{% url 'dashboard' %}" class="sidebar-menu-link"><i class="bi bi-grid-fill"></i><span>Dashboard</span></a></li>
           <li class="sidebar-menu-item"><a href="{% url 'tickets:list' %}" class="sidebar-menu-link"><i class="bi bi-ticket-detailed-fill"></i><span>Chamados</span></a></li>
           <li class="sidebar-menu-item"><a href="{% url 'tickets:create' %}" class="sidebar-menu-link"><i class="bi bi-plus-circle-fill"></i><span>Novo chamado</span></a></li>
+          {% if can_manage_users %}
+          <li class="sidebar-menu-item"><a href="{% url 'accounts:user-list' %}" class="sidebar-menu-link"><i class="bi bi-people"></i><span>Usuários</span></a></li>
+          <li class="sidebar-menu-item"><a href="{% url 'organization:sector-list' %}" class="sidebar-menu-link"><i class="bi bi-diagram-3"></i><span>Setores</span></a></li>
+          {% endif %}
         </ul>
       </div>
 
       <div class="sidebar-menu-section">
         <div class="sidebar-menu-title">Configurações</div>
         <ul class="sidebar-menu-list">
+          {% if can_manage_users %}
           <li class="sidebar-menu-item"><a href="{% url 'tickets:priorities' %}" class="sidebar-menu-link"><i class="bi bi-speedometer2"></i><span>Prioridades</span></a></li>
           <li class="sidebar-menu-item"><a href="{% url 'tickets:statuses' %}" class="sidebar-menu-link"><i class="bi bi-list-check"></i><span>Status</span></a></li>
-          {% if user.is_superuser %}<li class="sidebar-menu-item"><a href="/admin/" class="sidebar-menu-link"><i class="bi bi-people-fill"></i><span>Usuários e setores</span></a></li>{% endif %}
+          {% endif %}
         </ul>
       </div>
     </div>
@@ -95,7 +100,7 @@
             <li class="dropdown-header">Ações rápidas</li>
             <li><a class="dropdown-item" href="{% url 'tickets:create' %}"><i class="bi bi-ticket-detailed"></i> Novo chamado</a></li>
             <li><a class="dropdown-item" href="{% url 'tickets:list' %}"><i class="bi bi-list-ul"></i> Ver chamados</a></li>
-            <li><a class="dropdown-item" href="{% url 'tickets:statuses' %}"><i class="bi bi-list-check"></i> Gerenciar status</a></li>
+            {% if can_manage_users %}<li><a class="dropdown-item" href="{% url 'tickets:statuses' %}"><i class="bi bi-list-check"></i> Gerenciar status</a></li>{% endif %}
           </ul>
         </div>
       </div>
@@ -175,7 +180,12 @@
           <ul class="dropdown-menu dropdown-menu-end dropdown-menu-profile" aria-labelledby="profile-dropdown">
             <li class="dropdown-header">{{ user.username }}</li>
             <li><a class="dropdown-item" href="{% url 'tickets:list' %}"><i class="bi bi-ticket-detailed"></i> Meus chamados</a></li>
-            {% if user.is_superuser %}<li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear"></i> Administração</a></li>{% endif %}
+            <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> Meu perfil</a></li>
+            {% if can_manage_users %}
+            <li><a class="dropdown-item" href="{% url 'accounts:user-list' %}"><i class="bi bi-people"></i> Gerenciar usuários</a></li>
+            <li><a class="dropdown-item" href="{% url 'organization:sector-list' %}"><i class="bi bi-diagram-3"></i> Gerenciar setores</a></li>
+            {% endif %}
+            {% if user.is_superuser %}<li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear"></i> Django Admin</a></li>{% endif %}
             <li>
               <hr class="dropdown-divider">
             </li>
