@@ -17,7 +17,7 @@
         <form method="post">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ next }}">
-            <div class="mb-3"><label class="form-label" for="id_username">E-mail ou nome de usuario</label><input class="form-control" type="text" name="username" id="id_username" autofocus required></div>
+            <div class="mb-3"><label class="form-label" for="id_username">E-mail</label><input class="form-control" type="text" name="username" id="id_username" autofocus required></div>
             <div class="mb-4"><label class="form-label" for="id_password">Senha</label><input class="form-control" type="password" name="password" id="id_password" required></div>
             <button class="btn btn-primary w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Entrar</button>
         </form>
