@@ -136,11 +136,55 @@ O banco fica no volume Docker `postgres_data`, que é preservado por `docker com
 | `tickets` | Chamados, fluxo, status, prioridades, notificações e registros relacionados. |
 | `faq` | Perguntas frequentes. |
 | `config` | Configurações e rotas principais do Django. |
-| `artefacts/docs` | Enunciado da disciplina e requisitos atualizados do sistema. |
-| `artefacts/diagrams` | Diagramas do projeto. |
+| `artefacts/docs` | Enunciado da disciplina e documento de requisitos atualizado do sistema. |
+| `artefacts/diagrams` | Diagramas do projeto: classes, DER e casos de uso. |
+
+## Documentos da atividade
+
+Todos os documentos exigidos pela atividade estão na pasta [`artefacts`](artefacts), anexados ao repositório:
+
+| Documento | Arquivo |
+|---|---|
+| Diagrama de Classes (entidades, atributos, tipos de dados e multiplicidades), em PNG | [`artefacts/diagrams/class_diagram.png`](artefacts/diagrams/class_diagram.png) |
+| Código-fonte do Diagrama de Classes (PlantUML) | [`artefacts/diagrams/class_diagram.puml`](artefacts/diagrams/class_diagram.puml) |
+| Modelo Entidade-Relacionamento (DER) | [`artefacts/diagrams/modelo_DER.png`](artefacts/diagrams/modelo_DER.png) |
+| Diagrama de Casos de Uso | [`artefacts/diagrams/usecase_diagram.png`](artefacts/diagrams/usecase_diagram.png) |
+| Requisitos funcionais e não funcionais (RF e RNF) | [`artefacts/docs/RF e RNF.pdf`](artefacts/docs/RF%20e%20RNF.pdf) |
+| Enunciado do trabalho final da disciplina | [`artefacts/docs/Enunciado do Trabalho Final - LPW I (ADS).pdf`](artefacts/docs/Enunciado%20do%20Trabalho%20Final%20-%20LPW%20I%20(ADS).pdf) |
 
 ## Documentação e escopo
 
-O [documento de requisitos](artefacts/docs/RF%20e%20RNF.pdf) descreve os recursos implementados no código. O [enunciado da disciplina](artefacts/docs/Enunciado%20do%20Trabalho%20Final%20-%20LPW%20I%20(ADS).pdf) permanece como referência original da atividade.
+O [documento de requisitos](artefacts/docs/RF%20e%20RNF.pdf) descreve os recursos implementados no código. O [enunciado da disciplina](artefacts/docs/Enunciado%20do%20Trabalho%20Final%20-%20LPW%20I%20(ADS).pdf) permanece como referência original da atividade. Os diagramas exigidos (classes, DER e casos de uso) estão listados na seção [Documentos da atividade](#documentos-da-atividade).
 
 A configuração Docker usa o servidor de desenvolvimento do Django (`runserver`) e `DEBUG=True`; ela serve para demonstração e desenvolvimento local, não para implantação em produção.
+
+## 👩‍💻 Contribuidores
+
+<table border="0" cellpadding="0" cellspacing="0">
+  <tr>
+    <td align="center" valign="top">
+      <a href="https://github.com/P-Luiz">
+        <img src="https://images.weserv.nl/?url=github.com/P-Luiz.png&w=100&h=100&fit=cover&mask=circle"
+             width="100px;" alt="Foto de P-Luiz"/>
+        <br />
+        <sub><b>P-Luiz</b></sub>
+      </a>
+    </td>
+    <td align="center" valign="top">
+      <a href="https://github.com/marcoshenrique7">
+        <img src="https://images.weserv.nl/?url=github.com/marcoshenrique7.png&w=100&h=100&fit=cover&mask=circle"
+             width="100px;" alt="Foto de Marcos Henrique"/>
+        <br />
+        <sub><b>Marcos Henrique</b></sub>
+      </a>
+    </td>
+    <td align="center" valign="top">
+      <a href="https://github.com/Thaylon-B">
+        <img src="https://images.weserv.nl/?url=github.com/Thaylon-B.png&w=100&h=100&fit=cover&mask=circle"
+             width="100px;" alt="Foto de Thaylon-B"/>
+        <br />
+        <sub><b>Thaylon-B</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
