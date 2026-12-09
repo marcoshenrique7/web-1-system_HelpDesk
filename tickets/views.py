@@ -58,7 +58,10 @@ def _tickets_visible_to(user):
         return queryset
     sector_ids = UserProfile.objects.filter(user=user).values_list('sectors', flat=True)
     return queryset.filter(
-        Q(requester=user) | Q(assignee=user) | Q(sectors__in=sector_ids)
+        Q(requester=user)
+        | Q(assignee=user)
+        | Q(sectors__in=sector_ids)
+        | Q(routing_history__author=user)
     ).distinct()
 
 
